@@ -1,7 +1,7 @@
 
 /* =========================================
    G1040 - HOROLOGY CAPSTAN
-   COMMIT 04 - HTML5 CANVAS GAME ENGINE
+   COMMIT 05 - DETAILED HARBOR ENVIRONMENT
 ========================================= */
 
 
@@ -93,6 +93,8 @@ const harbor = {
     waterOffset: 0,
 
     gearAngle: 0,
+
+    lightAngle: 0,
 
     waveSpeed: 12,
 
@@ -211,13 +213,27 @@ function drawSky() {
 
 function drawHarbor() {
 
-    ctx.fillStyle = "#263b43";
+    // Distant shoreline and layered hills
+
+    const hillGradient = ctx.createLinearGradient(
+        0, 205, 0, 330
+    );
+
+    hillGradient.addColorStop(0, "#40565a");
+
+    hillGradient.addColorStop(1, "#263b43");
+
+    ctx.fillStyle = hillGradient;
 
     ctx.beginPath();
 
     ctx.moveTo(0, 250);
 
-    ctx.lineTo(1000, 230);
+    ctx.quadraticCurveTo(150, 205, 285, 245);
+
+    ctx.quadraticCurveTo(430, 195, 570, 240);
+
+    ctx.quadraticCurveTo(740, 205, 1000, 235);
 
     ctx.lineTo(1000, 330);
 
@@ -232,82 +248,229 @@ function drawHarbor() {
 
     const buildings = [
 
-        [30, 180, 90, 120],
-
-        [145, 205, 105, 95],
-
-        [290, 165, 95, 135],
-
-        [410, 200, 100, 100],
-
-        [570, 175, 110, 125],
-
-        [720, 205, 105, 95],
-
-        [865, 170, 95, 130]
+        [22, 184, 82, 116],
+        [118, 205, 92, 95],
+        [226, 176, 78, 124],
+        [318, 195, 104, 105],
+        [438, 164, 88, 136],
+        [540, 195, 100, 105],
+        [654, 174, 96, 126],
+        [765, 198, 82, 102],
+        [862, 168, 105, 132]
 
     ];
 
 
     buildings.forEach(([x, y, w, h], index) => {
 
-        ctx.fillStyle = index % 2 === 0
-            ? "#3d4542"
-            : "#343e42";
+        // Building shadow
+
+        ctx.fillStyle = "rgba(12, 24, 30, 0.24)";
+
+        ctx.fillRect(x + 5, y + 5, w, h);
+
+
+        // Building walls
+
+        const wall = ctx.createLinearGradient(
+            x, y, x + w, y
+        );
+
+        wall.addColorStop(
+            0,
+            index % 2 === 0 ? "#46504b" : "#39464a"
+        );
+
+        wall.addColorStop(
+            1,
+            index % 2 === 0 ? "#303d40" : "#2d393e"
+        );
+
+        ctx.fillStyle = wall;
 
         ctx.fillRect(x, y, w, h);
 
-        // Roof
 
-        ctx.fillStyle = "#725b42";
+        // Roof and roof trim
 
-        ctx.fillRect(x - 5, y, w + 10, 9);
+        ctx.fillStyle = index % 3 === 0
+            ? "#806044"
+            : "#66513f";
+
+        ctx.fillRect(x - 5, y - 5, w + 10, 10);
+
+        ctx.fillStyle = "rgba(220, 184, 126, 0.35)";
+
+        ctx.fillRect(x - 3, y - 5, w + 6, 2);
 
 
         // Windows
 
-        ctx.fillStyle = "#e5b66b";
+        for (
+            let wx = x + 12;
+            wx < x + w - 8;
+            wx += 25
+        ) {
 
-        for (let wx = x + 15; wx < x + w - 10; wx += 27) {
+            for (
+                let wy = y + 18;
+                wy < y + h - 8;
+                wy += 27
+            ) {
 
-            for (let wy = y + 20; wy < y + h - 10; wy += 30) {
+                ctx.fillStyle = "rgba(20, 30, 34, 0.55)";
 
-                ctx.fillRect(wx, wy, 8, 11);
+                ctx.fillRect(wx - 2, wy - 2, 12, 16);
+
+                ctx.fillStyle =
+                    (index + Math.floor(wx / 25) +
+                    Math.floor(wy / 27)) % 4 === 0
+                        ? "#8d9a91"
+                        : "#e5b66b";
+
+                ctx.fillRect(wx, wy, 8, 12);
 
             }
 
         }
 
+
+        // Small facade ledge
+
+        ctx.fillStyle = "rgba(18, 29, 32, 0.35)";
+
+        ctx.fillRect(x, y + h - 7, w, 7);
+
     });
 
 
-    // Lighthouse
+    // Warehouse roof vents and chimney silhouettes
+
+    ctx.fillStyle = "#29383c";
+
+    ctx.fillRect(352, 171, 12, 24);
+
+    ctx.fillRect(356, 163, 16, 8);
+
+    ctx.fillRect(575, 173, 10, 22);
+
+    ctx.fillRect(572, 168, 16, 5);
+
+
+    // Lighthouse rotating beam
+
+    const beamSweep = Math.sin(harbor.lightAngle) * 0.34;
+
+    ctx.save();
+
+    ctx.translate(818, 103);
+
+    ctx.rotate(beamSweep);
+
+    const beam = ctx.createLinearGradient(
+        0, 0, 300, 0
+    );
+
+    beam.addColorStop(
+        0,
+        "rgba(255, 232, 164, 0.34)"
+    );
+
+    beam.addColorStop(
+        1,
+        "rgba(255, 232, 164, 0)"
+    );
+
+    ctx.fillStyle = beam;
+
+    ctx.beginPath();
+
+    ctx.moveTo(0, -5);
+
+    ctx.lineTo(310, -72);
+
+    ctx.lineTo(310, 72);
+
+    ctx.lineTo(0, 5);
+
+    ctx.closePath();
+
+    ctx.fill();
+
+    ctx.restore();
+
+
+    // Lighthouse tower
 
     ctx.fillStyle = "#d7c6a1";
 
-    ctx.fillRect(805, 95, 27, 135);
+    ctx.fillRect(805, 101, 27, 129);
+
+    ctx.fillStyle = "#b9a786";
+
+    ctx.fillRect(805, 101, 5, 129);
 
     ctx.fillStyle = "#9a5d3d";
 
-    ctx.fillRect(800, 90, 37, 12);
+    ctx.fillRect(800, 91, 37, 12);
 
-    ctx.fillStyle = "#f1cf83";
+    ctx.fillStyle = "#f8dc94";
 
-    ctx.fillRect(810, 103, 17, 18);
+    ctx.fillRect(810, 104, 17, 18);
+
+    ctx.fillStyle = "rgba(255, 231, 165, 0.35)";
+
+    ctx.fillRect(806, 100, 25, 27);
 
     ctx.fillStyle = "#8e5436";
 
     ctx.beginPath();
 
-    ctx.moveTo(798, 90);
+    ctx.moveTo(798, 91);
 
     ctx.lineTo(818, 70);
 
-    ctx.lineTo(839, 90);
+    ctx.lineTo(839, 91);
 
     ctx.closePath();
 
     ctx.fill();
+
+
+    // Lighthouse balcony
+
+    ctx.strokeStyle = "#d9c49b";
+
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+
+    ctx.moveTo(797, 126);
+
+    ctx.lineTo(840, 126);
+
+    ctx.stroke();
+
+
+    // Shoreline lamps
+
+    [115, 470, 700, 950].forEach((x, i) => {
+
+        const y = 250 + (i % 2) * 12;
+
+        ctx.fillStyle = "#2b3536";
+
+        ctx.fillRect(x, y - 24, 4, 24);
+
+        ctx.fillStyle = "#f5d58b";
+
+        ctx.beginPath();
+
+        ctx.arc(x + 2, y - 26, 4, 0, Math.PI * 2);
+
+        ctx.fill();
+
+    });
 
 }
 
@@ -322,9 +485,11 @@ function drawWater() {
         0, 290, 0, GAME_HEIGHT
     );
 
-    gradient.addColorStop(0, "#356c83");
+    gradient.addColorStop(0, "#477b89");
 
-    gradient.addColorStop(0.5, "#20516b");
+    gradient.addColorStop(0.28, "#2d667c");
+
+    gradient.addColorStop(0.65, "#20516b");
 
     gradient.addColorStop(1, "#102c40");
 
@@ -333,42 +498,104 @@ function drawWater() {
     ctx.fillRect(0, 290, GAME_WIDTH, 270);
 
 
-    // Animated water lines
+    // Soft moving reflection from the sunset
+
+    const reflectionX =
+        780 + Math.sin(harbor.waterOffset * 0.012) * 18;
+
+    const reflection = ctx.createLinearGradient(
+        reflectionX - 90,
+        0,
+        reflectionX + 90,
+        0
+    );
+
+    reflection.addColorStop(
+        0,
+        "rgba(244, 199, 126, 0)"
+    );
+
+    reflection.addColorStop(
+        0.5,
+        "rgba(244, 199, 126, 0.13)"
+    );
+
+    reflection.addColorStop(
+        1,
+        "rgba(244, 199, 126, 0)"
+    );
+
+    ctx.fillStyle = reflection;
+
+    ctx.fillRect(reflectionX - 90, 300, 180, 250);
+
+
+    // Animated wave lines
 
     ctx.save();
 
-    ctx.strokeStyle = "rgba(174, 211, 214, 0.20)";
+    for (let i = 0; i < 18; i++) {
 
-    ctx.lineWidth = 2;
+        const y = 307 + i * 14;
 
-    for (let i = 0; i < 13; i++) {
+        const direction = i % 2 === 0 ? 1 : -1;
 
-        const y = 315 + i * 19;
+        const offset =
+            (harbor.waterOffset * direction *
+            (0.65 + i * 0.025)) % 150;
 
-        const offset = (
-            harbor.waterOffset * (i % 2 === 0 ? 1 : -1)
-        ) % 100;
+        ctx.strokeStyle = i % 3 === 0
+            ? "rgba(211, 224, 211, 0.22)"
+            : "rgba(174, 211, 214, 0.13)";
 
-        ctx.beginPath();
+        ctx.lineWidth = i % 3 === 0 ? 2 : 1;
 
-        for (let x = -100; x <= GAME_WIDTH + 100; x += 10) {
 
-            const waveY =
-                y + Math.sin((x + offset) * 0.025) * 3;
+        for (
+            let x = -150 + offset;
+            x < GAME_WIDTH + 150;
+            x += 150
+        ) {
 
-            if (x === -100) {
+            ctx.beginPath();
 
-                ctx.moveTo(x, waveY);
+            ctx.moveTo(x, y);
 
-            } else {
+            ctx.quadraticCurveTo(
+                x + 28,
+                y - 3 + Math.sin(
+                    (x + harbor.waterOffset) * 0.018
+                ) * 2,
+                x + 62,
+                y
+            );
 
-                ctx.lineTo(x, waveY);
-
-            }
+            ctx.stroke();
 
         }
 
-        ctx.stroke();
+    }
+
+
+    // Small moving glints
+
+    for (let i = 0; i < 24; i++) {
+
+        const x =
+            (i * 53 +
+            harbor.waterOffset * (0.7 + (i % 3) * 0.2))
+            % GAME_WIDTH;
+
+        const y = 320 + (i * 31) % 220;
+
+        ctx.fillStyle = "rgba(224, 231, 207, 0.20)";
+
+        ctx.fillRect(
+            x,
+            y,
+            8 + (i % 4) * 3,
+            1
+        );
 
     }
 
@@ -383,51 +610,112 @@ function drawWater() {
 
 function drawDock() {
 
-    // Main dock
+    // Dark support structure below the pier
 
-    ctx.fillStyle = "#594532";
+    ctx.fillStyle = "#342d28";
 
-    ctx.fillRect(0, 270, 1000, 30);
-
-
-    // Dock top
-
-    ctx.fillStyle = "#98744c";
-
-    ctx.fillRect(0, 270, 1000, 7);
+    ctx.fillRect(0, 278, GAME_WIDTH, 78);
 
 
-    // Wooden plank details
+    // Main dock body
 
-    ctx.strokeStyle = "rgba(30, 22, 15, 0.55)";
+    const dockGradient = ctx.createLinearGradient(
+        0, 270, 0, 305
+    );
 
-    ctx.lineWidth = 2;
+    dockGradient.addColorStop(0, "#b08a58");
+
+    dockGradient.addColorStop(0.2, "#806044");
+
+    dockGradient.addColorStop(1, "#4b3a2e");
+
+    ctx.fillStyle = dockGradient;
+
+    ctx.fillRect(0, 270, GAME_WIDTH, 31);
+
+
+    // Highlighted dock edge
+
+    ctx.fillStyle = "#d0a66a";
+
+    ctx.fillRect(0, 270, GAME_WIDTH, 5);
+
+    ctx.fillStyle = "rgba(34, 25, 18, 0.45)";
+
+    ctx.fillRect(0, 301, GAME_WIDTH, 4);
+
+
+    // Individual wooden planks
 
     for (let x = 0; x < GAME_WIDTH; x += 65) {
 
+        ctx.strokeStyle = "rgba(35, 25, 17, 0.48)";
+
+        ctx.lineWidth = 2;
+
         ctx.beginPath();
 
-        ctx.moveTo(x, 279);
+        ctx.moveTo(x, 276);
 
         ctx.lineTo(x, 299);
+
+        ctx.stroke();
+
+
+        ctx.strokeStyle = "rgba(232, 194, 133, 0.22)";
+
+        ctx.beginPath();
+
+        ctx.moveTo(x + 5, 279);
+
+        ctx.lineTo(x + 55, 279);
+
+        ctx.stroke();
+
+
+        // Nail heads
+
+        ctx.fillStyle = "rgba(35, 30, 25, 0.65)";
+
+        ctx.beginPath();
+
+        ctx.arc(x + 8, 289, 1.7, 0, Math.PI * 2);
+
+        ctx.arc(x + 55, 289, 1.7, 0, Math.PI * 2);
+
+        ctx.fill();
+
+    }
+
+
+    // Dock support posts and diagonal braces
+
+    for (let x = 35; x < GAME_WIDTH; x += 125) {
+
+        ctx.fillStyle = "#44372c";
+
+        ctx.fillRect(x, 299, 12, 55);
+
+        ctx.fillStyle = "#70543a";
+
+        ctx.fillRect(x + 2, 301, 3, 48);
+
+        ctx.strokeStyle = "#51402f";
+
+        ctx.lineWidth = 7;
+
+        ctx.beginPath();
+
+        ctx.moveTo(x - 10, 345);
+
+        ctx.lineTo(x + 18, 307);
 
         ctx.stroke();
 
     }
 
 
-    // Dock supports
-
-    ctx.fillStyle = "#44372c";
-
-    for (let x = 35; x < GAME_WIDTH; x += 125) {
-
-        ctx.fillRect(x, 298, 12, 55);
-
-    }
-
-
-    // Mooring posts
+    // Mooring posts with metal caps
 
     for (let x = 115; x < GAME_WIDTH; x += 245) {
 
@@ -439,7 +727,30 @@ function drawDock() {
 
         ctx.fillRect(x - 5, 237, 28, 7);
 
+        ctx.fillStyle = "#d7b779";
+
+        ctx.fillRect(x + 3, 243, 3, 27);
+
     }
+
+
+    // Rope coils beside the dock
+
+    ctx.strokeStyle = "rgba(222, 190, 137, 0.75)";
+
+    ctx.lineWidth = 2;
+
+    [260, 620].forEach((x) => {
+
+        ctx.beginPath();
+
+        ctx.ellipse(x, 286, 9, 4, 0, 0, Math.PI * 2);
+
+        ctx.ellipse(x, 286, 5, 2, 0, 0, Math.PI * 2);
+
+        ctx.stroke();
+
+    });
 
 }
 
@@ -587,7 +898,7 @@ function drawDecorations() {
     }
 
 
-    // Decorative gear on the dock
+    // Decorative gears
 
     drawGear(920, 470, 43, harbor.gearAngle);
 
@@ -635,19 +946,21 @@ function render() {
 
 function updateHUD() {
 
-    $("score").textContent = String(game.score).padStart(4, "0");
+    $("score").textContent =
+        String(game.score).padStart(4, "0");
 
-    $("timer").textContent = formatTime(game.elapsedTime);
+    $("timer").textContent =
+        formatTime(game.elapsedTime);
 
     $("level").textContent = "01";
 
-    $("barges").textContent = `00 / ${CONFIG.targetBarges}`;
+    $("barges").textContent =
+        `00 / ${CONFIG.targetBarges}`;
 
     $("capstanStatus").textContent =
         game.state === "running" ? "ACTIVE" : "IDLE";
 
-    $("chainStatus").textContent =
-        game.state === "running" ? "READY" : "READY";
+    $("chainStatus").textContent = "READY";
 
 }
 
@@ -741,11 +1054,15 @@ function restartGame() {
 
     harbor.gearAngle = 0;
 
+    harbor.lightAngle = 0;
+
     startOverlay.classList.remove("hidden");
 
     pauseOverlay.classList.add("hidden");
 
     pauseBtn.textContent = "⏸ PAUSE";
+
+    startBtn.textContent = "START MISSION";
 
     updateHUD();
 
@@ -784,12 +1101,17 @@ function update(deltaTime) {
 
     game.elapsedTime += deltaTime;
 
-    harbor.waterOffset += CONFIG.waveSpeed * deltaTime;
+    harbor.waterOffset +=
+        CONFIG.waveSpeed * deltaTime;
 
-    harbor.gearAngle += CONFIG.gearSpeed * deltaTime;
+    harbor.gearAngle +=
+        CONFIG.gearSpeed * deltaTime;
+
+    harbor.lightAngle +=
+        0.55 * deltaTime;
 
 
-    // End the current prototype session when time expires.
+    // End the current prototype session when time expires
 
     if (game.elapsedTime >= CONFIG.duration) {
 
@@ -814,19 +1136,22 @@ function update(deltaTime) {
 
 function gameLoop(timestamp) {
 
-    const currentTime = timestamp || performance.now();
+    const currentTime =
+        timestamp || performance.now();
 
     let deltaTime = 0;
 
     if (game.lastFrame > 0) {
 
-        deltaTime = (currentTime - game.lastFrame) / 1000;
+        deltaTime =
+            (currentTime - game.lastFrame) / 1000;
 
     }
 
     game.lastFrame = currentTime;
 
-    // Prevent large time jumps.
+
+    // Prevent large time jumps
 
     deltaTime = clamp(deltaTime, 0, 0.05);
 
@@ -926,7 +1251,11 @@ document.addEventListener("keydown", (event) => {
 
     }
 
-    if (event.code === "Enter" && game.state === "ready") {
+
+    if (
+        event.code === "Enter" &&
+        game.state === "ready"
+    ) {
 
         if (event.repeat) return;
 
