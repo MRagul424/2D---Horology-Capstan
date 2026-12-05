@@ -1,7 +1,6 @@
-
 /* =========================================
    G1040 - HOROLOGY CAPSTAN
-   COMMIT 08 - ADVANCED GEAR ROTATION SYSTEM
+   COMMIT 09 - ANIMATED ANCHOR CHAIN SYSTEM
 ========================================= */
 
 
@@ -67,7 +66,12 @@ const CONFIG = {
     goldColor: "#d6a84f",
     waveSpeed: 12,
     gearSpeed: 0.25,
-    capstanSpeed: 0.85
+    capstanSpeed: 0.85,
+
+    // Commit 09: Anchor chain settings
+    chainSpeed: 32,
+    chainLinkSpacing: 13,
+    chainLinkSize: 5
 };
 
 
@@ -80,9 +84,11 @@ const harbor = {
     gearAngle: 0,
     lightAngle: 0,
     capstanAngle: 0,
-
-    // Commit 08: Advanced gear rotation
     gearTrainAngle: 0,
+
+    // Commit 09: Anchor chain animation
+    chainOffset: 0,
+    chainSway: 0,
 
     waveSpeed: 12,
     gearSpeed: 0.25
@@ -528,7 +534,423 @@ function drawDock() {
 
 
 /* =========================================
-   12. MECHANICAL CAPSTAN SYSTEM
+   12. COMMIT 09 - ANCHOR CHAIN SYSTEM
+========================================= */
+
+// Calculate a point along a cubic Bezier curve.
+function getBezierPoint(t, p0, p1, p2, p3) {
+    const inverse = 1 - t;
+
+    const a = inverse * inverse * inverse;
+    const b = 3 * inverse * inverse * t;
+    const c = 3 * inverse * t * t;
+    const d = t * t * t;
+
+    return {
+        x:
+            a * p0.x +
+            b * p1.x +
+            c * p2.x +
+            d * p3.x,
+
+        y:
+            a * p0.y +
+            b * p1.y +
+            c * p2.y +
+            d * p3.y
+    };
+}
+
+
+// Create sampled positions along the chain curve.
+function createChainPath(p0, p1, p2, p3) {
+    const points = [];
+    const steps = 100;
+
+    let totalLength = 0;
+
+    for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const point = getBezierPoint(t, p0, p1, p2, p3);
+
+        if (i > 0) {
+            const previous = points[i - 1];
+
+            const dx = point.x - previous.x;
+            const dy = point.y - previous.y;
+
+            totalLength += Math.sqrt(dx * dx + dy * dy);
+        }
+
+        points.push({
+            x: point.x,
+            y: point.y,
+            distance: totalLength
+        });
+    }
+
+    return {
+        points,
+        length: totalLength
+    };
+}
+
+
+// Find a position and angle at a distance along the chain.
+function getChainPosition(path, distance) {
+    const points = path.points;
+
+    const target = clamp(distance, 0, path.length);
+
+    for (let i = 1; i < points.length; i++) {
+        if (points[i].distance >= target) {
+            const previous = points[i - 1];
+            const current = points[i];
+
+            const segmentLength =
+                current.distance - previous.distance;
+
+            const ratio = segmentLength > 0
+                ? (target - previous.distance) / segmentLength
+                : 0;
+
+            const x =
+                previous.x +
+                (current.x - previous.x) * ratio;
+
+            const y =
+                previous.y +
+                (current.y - previous.y) * ratio;
+
+            const angle = Math.atan2(
+                current.y - previous.y,
+                current.x - previous.x
+            );
+
+            return { x, y, angle };
+        }
+    }
+
+    const last = points[points.length - 1];
+    const previous = points[points.length - 2];
+
+    return {
+        x: last.x,
+        y: last.y,
+        angle: Math.atan2(
+            last.y - previous.y,
+            last.x - previous.x
+        )
+    };
+}
+
+
+// Draw one metallic chain link.
+function drawChainLink(x, y, angle, alternate = false) {
+    ctx.save();
+
+    ctx.translate(x, y);
+
+    // Alternate link orientation for an interlocked chain.
+    ctx.rotate(
+        angle + (alternate ? Math.PI / 2 : 0)
+    );
+
+    // Dark link shadow.
+    ctx.strokeStyle = "rgba(8, 16, 21, 0.8)";
+    ctx.lineWidth = 5;
+
+    ctx.beginPath();
+    ctx.ellipse(1, 2, 5.5, 2.7, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Main metal link.
+    const linkGradient = ctx.createLinearGradient(
+        -6, -3, 6, 3
+    );
+
+    linkGradient.addColorStop(0, "#4d5b5d");
+    linkGradient.addColorStop(0.35, "#e0d0a5");
+    linkGradient.addColorStop(0.65, "#9b895f");
+    linkGradient.addColorStop(1, "#354246");
+
+    ctx.strokeStyle = linkGradient;
+    ctx.lineWidth = 3.5;
+
+    ctx.beginPath();
+    ctx.ellipse(
+        0,
+        0,
+        CONFIG.chainLinkSize,
+        2.4,
+        0,
+        0,
+        Math.PI * 2
+    );
+    ctx.stroke();
+
+    // Small metallic highlight.
+    ctx.strokeStyle = "rgba(255, 235, 180, 0.8)";
+    ctx.lineWidth = 1;
+
+    ctx.beginPath();
+    ctx.arc(
+        -1,
+        -0.5,
+        3.2,
+        Math.PI * 1.05,
+        Math.PI * 1.8
+    );
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+
+// Draw a complete animated anchor chain.
+function drawAnchorChain(p0, p1, p2, p3, phase = 0) {
+    const path = createChainPath(p0, p1, p2, p3);
+
+    // Main chain curve.
+    ctx.save();
+
+    ctx.strokeStyle = "rgba(8, 16, 22, 0.65)";
+    ctx.lineWidth = 8;
+
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.bezierCurveTo(
+        p1.x, p1.y,
+        p2.x, p2.y,
+        p3.x, p3.y
+    );
+    ctx.stroke();
+
+    ctx.strokeStyle = "#777765";
+    ctx.lineWidth = 4;
+
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.bezierCurveTo(
+        p1.x, p1.y,
+        p2.x, p2.y,
+        p3.x, p3.y
+    );
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(239, 218, 167, 0.7)";
+    ctx.lineWidth = 1.2;
+
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y - 1);
+    ctx.bezierCurveTo(
+        p1.x, p1.y - 1,
+        p2.x, p2.y - 1,
+        p3.x, p3.y - 1
+    );
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Moving chain links.
+    const spacing = CONFIG.chainLinkSpacing;
+
+    const offset =
+        (harbor.chainOffset + phase) % spacing;
+
+    let linkIndex = 0;
+
+    for (
+        let distance = offset;
+        distance < path.length;
+        distance += spacing
+    ) {
+        const position = getChainPosition(path, distance);
+
+        drawChainLink(
+            position.x,
+            position.y,
+            position.angle,
+            linkIndex % 2 === 1
+        );
+
+        linkIndex++;
+    }
+}
+
+
+// Draw the anchor fitting at the end of a chain.
+function drawAnchorFitting(x, y, angle) {
+    ctx.save();
+
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    // Shadow.
+    ctx.fillStyle = "rgba(5, 12, 17, 0.4)";
+    ctx.beginPath();
+    ctx.ellipse(3, 5, 18, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Anchor shank.
+    const metal = ctx.createLinearGradient(
+        -12, 0, 12, 0
+    );
+
+    metal.addColorStop(0, "#3b494d");
+    metal.addColorStop(0.5, "#d3c49a");
+    metal.addColorStop(1, "#596466");
+
+    ctx.strokeStyle = metal;
+    ctx.lineWidth = 6;
+
+    ctx.beginPath();
+    ctx.moveTo(0, -13);
+    ctx.lineTo(0, 12);
+    ctx.stroke();
+
+    // Top ring.
+    ctx.lineWidth = 4;
+
+    ctx.beginPath();
+    ctx.ellipse(0, -15, 5, 4, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Anchor arms.
+    ctx.lineWidth = 5;
+
+    ctx.beginPath();
+    ctx.moveTo(-15, 10);
+    ctx.lineTo(0, 1);
+    ctx.lineTo(15, 10);
+    ctx.stroke();
+
+    // Anchor flukes.
+    ctx.fillStyle = "#a99467";
+
+    ctx.beginPath();
+    ctx.moveTo(-15, 10);
+    ctx.lineTo(-20, 17);
+    ctx.lineTo(-7, 14);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(15, 10);
+    ctx.lineTo(20, 17);
+    ctx.lineTo(7, 14);
+    ctx.closePath();
+    ctx.fill();
+
+    // Center joint.
+    ctx.fillStyle = "#e0c78e";
+    ctx.beginPath();
+    ctx.arc(0, 1, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+
+// Draw a metal chain guide around the capstan.
+function drawChainGuide(x, y, angle) {
+    ctx.save();
+
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    ctx.fillStyle = "#343e40";
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#d6b779";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = "#8b7148";
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#e6c989";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+
+// Draw both anchor chains.
+function drawAnchorChains() {
+    const sway = Math.sin(harbor.chainSway) * 2;
+
+    // Left chain.
+    const leftStart = { x: 462, y: 210 };
+
+    const leftControl1 = { x: 430, y: 224 + sway };
+    const leftControl2 = { x: 405, y: 250 + sway };
+    const leftEnd = { x: 365, y: 365 };
+
+    // Right chain.
+    const rightStart = { x: 538, y: 210 };
+
+    const rightControl1 = { x: 570, y: 224 - sway };
+    const rightControl2 = { x: 595, y: 250 - sway };
+    const rightEnd = { x: 635, y: 365 };
+
+    // Chain paths.
+    drawAnchorChain(
+        leftStart,
+        leftControl1,
+        leftControl2,
+        leftEnd,
+        0
+    );
+
+    drawAnchorChain(
+        rightStart,
+        rightControl1,
+        rightControl2,
+        rightEnd,
+        CONFIG.chainLinkSpacing / 2
+    );
+
+    // Chain guides.
+    drawChainGuide(462, 210, -0.65);
+    drawChainGuide(538, 210, 0.65);
+
+    // Anchor fittings.
+    drawAnchorFitting(365, 365, 0.1);
+    drawAnchorFitting(635, 365, -0.1);
+}
+
+
+// Draw the capstan chain connection.
+function drawChainConnection() {
+    ctx.save();
+
+    ctx.strokeStyle = "#d6b779";
+    ctx.lineWidth = 4;
+
+    ctx.beginPath();
+    ctx.moveTo(462, 210);
+    ctx.quadraticCurveTo(450, 203, 445, 194);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(538, 210);
+    ctx.quadraticCurveTo(550, 203, 555, 194);
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+
+/* =========================================
+   13. MECHANICAL CAPSTAN SYSTEM
 ========================================= */
 
 function drawCapstanBolt(x, y, radius = 3) {
@@ -856,7 +1278,7 @@ function drawMechanicalCapstan() {
 
 
 /* =========================================
-   13. CARGO BARGE RENDERING
+   14. CARGO BARGE RENDERING
 ========================================= */
 
 function drawBargeReflection(barge, x, y) {
@@ -1081,7 +1503,7 @@ function drawCargoBarges() {
 
 
 /* =========================================
-   14. DECORATIVE GEAR
+   15. DECORATIVE GEAR
 ========================================= */
 
 function drawGear(x, y, radius, angle) {
@@ -1130,10 +1552,9 @@ function drawGear(x, y, radius, angle) {
 
 
 /* =========================================
-   15. COMMIT 08 - ADVANCED GEAR SYSTEM
+   16. ADVANCED GEAR SYSTEM
 ========================================= */
 
-// Draw an individual precision mechanical gear.
 function drawPrecisionGear(x, y, radius, teeth, angle, color) {
     ctx.save();
 
@@ -1144,13 +1565,11 @@ function drawPrecisionGear(x, y, radius, teeth, angle, color) {
     const toothDepth = radius * 0.20;
     const toothAngle = (Math.PI * 2) / teeth;
 
-    // Gear shadow
     ctx.fillStyle = "rgba(5, 12, 17, 0.35)";
     ctx.beginPath();
     ctx.arc(3, 4, radius + toothDepth, 0, Math.PI * 2);
     ctx.fill();
 
-    // Gear teeth
     for (let i = 0; i < teeth; i++) {
         ctx.save();
         ctx.rotate(i * toothAngle);
@@ -1191,7 +1610,6 @@ function drawPrecisionGear(x, y, radius, teeth, angle, color) {
         ctx.restore();
     }
 
-    // Metallic gear body
     const metalGradient = ctx.createRadialGradient(
         -radius * 0.3,
         -radius * 0.3,
@@ -1214,7 +1632,6 @@ function drawPrecisionGear(x, y, radius, teeth, angle, color) {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Six inner mechanical cutouts
     ctx.fillStyle = "#28363b";
 
     for (let i = 0; i < 6; i++) {
@@ -1232,7 +1649,6 @@ function drawPrecisionGear(x, y, radius, teeth, angle, color) {
         ctx.stroke();
     }
 
-    // Central metallic hub
     const hubGradient = ctx.createRadialGradient(
         -4, -4, 1,
         0, 0, radius * 0.3
@@ -1251,7 +1667,6 @@ function drawPrecisionGear(x, y, radius, teeth, angle, color) {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Center axle
     ctx.fillStyle = "#26343a";
     ctx.beginPath();
     ctx.arc(0, 0, radius * 0.11, 0, Math.PI * 2);
@@ -1265,11 +1680,9 @@ function drawPrecisionGear(x, y, radius, teeth, angle, color) {
 }
 
 
-// Draw the complete interconnected gear assembly.
 function drawGearTrain() {
     ctx.save();
 
-    // Metallic mounting plate
     const plateGradient = ctx.createLinearGradient(
         0, 165, 0, 267
     );
@@ -1288,7 +1701,6 @@ function drawGearTrain() {
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Mounting plate bolts
     [
         [615, 185],
         [760, 185],
@@ -1298,7 +1710,6 @@ function drawGearTrain() {
         drawCapstanBolt(x, y, 3);
     });
 
-    // Gear 1: Main driving gear
     drawPrecisionGear(
         630,
         220,
@@ -1308,7 +1719,6 @@ function drawGearTrain() {
         "#bd914e"
     );
 
-    // Gear 2: Intermediate gear
     drawPrecisionGear(
         677,
         220,
@@ -1318,7 +1728,6 @@ function drawGearTrain() {
         "#a8a08a"
     );
 
-    // Gear 3: Output gear
     drawPrecisionGear(
         723,
         220,
@@ -1328,7 +1737,6 @@ function drawGearTrain() {
         "#c49a59"
     );
 
-    // Assembly label
     ctx.fillStyle = "#f0d18b";
     ctx.font = "700 9px Rajdhani, sans-serif";
     ctx.textAlign = "center";
@@ -1339,7 +1747,7 @@ function drawGearTrain() {
 
 
 /* =========================================
-   16. HARBOR DECORATIONS
+   17. HARBOR DECORATIONS
 ========================================= */
 
 function drawDecorations() {
@@ -1388,7 +1796,7 @@ function drawDecorations() {
 
 
 /* =========================================
-   17. COMPLETE SCENE RENDERING
+   18. COMPLETE SCENE RENDERING
 ========================================= */
 
 function render() {
@@ -1399,9 +1807,11 @@ function render() {
     drawWater();
     drawDock();
 
-    drawMechanicalCapstan();
+    // Commit 09: Animated anchor chains.
+    drawAnchorChains();
 
-    // Commit 08: Advanced interconnected gears
+    // Existing mechanical systems.
+    drawMechanicalCapstan();
     drawGearTrain();
 
     drawCargoBarges();
@@ -1410,7 +1820,7 @@ function render() {
 
 
 /* =========================================
-   18. GAME HUD UPDATES
+   19. GAME HUD UPDATES
 ========================================= */
 
 function updateHUD() {
@@ -1428,12 +1838,21 @@ function updateHUD() {
     $("capstanStatus").textContent =
         game.state === "running" ? "ACTIVE" : "IDLE";
 
-    $("chainStatus").textContent = "READY";
+    // Commit 09: Dynamic chain status.
+    let chainStatus = "READY";
+
+    if (game.state === "running") {
+        chainStatus = "MOVING";
+    } else if (game.state === "paused") {
+        chainStatus = "PAUSED";
+    }
+
+    $("chainStatus").textContent = chainStatus;
 }
 
 
 /* =========================================
-   19. START GAME
+   20. START GAME
 ========================================= */
 
 function startGame() {
@@ -1452,7 +1871,7 @@ function startGame() {
 
 
 /* =========================================
-   20. PAUSE GAME
+   21. PAUSE GAME
 ========================================= */
 
 function pauseGame() {
@@ -1468,7 +1887,7 @@ function pauseGame() {
 
 
 /* =========================================
-   21. RESUME GAME
+   22. RESUME GAME
 ========================================= */
 
 function resumeGame() {
@@ -1485,7 +1904,7 @@ function resumeGame() {
 
 
 /* =========================================
-   22. RESTART GAME
+   23. RESTART GAME
 ========================================= */
 
 function restartGame() {
@@ -1502,9 +1921,11 @@ function restartGame() {
     harbor.gearAngle = 0;
     harbor.lightAngle = 0;
     harbor.capstanAngle = 0;
-
-    // Commit 08: Reset interconnected gears
     harbor.gearTrainAngle = 0;
+
+    // Commit 09: Reset anchor chain animation.
+    harbor.chainOffset = 0;
+    harbor.chainSway = 0;
 
     startOverlay.classList.remove("hidden");
     pauseOverlay.classList.add("hidden");
@@ -1518,7 +1939,7 @@ function restartGame() {
 
 
 /* =========================================
-   23. SOUND SETTING
+   24. SOUND SETTING
 ========================================= */
 
 function toggleSound() {
@@ -1536,7 +1957,7 @@ function toggleSound() {
 
 
 /* =========================================
-   24. GAME UPDATE
+   25. GAME UPDATE
 ========================================= */
 
 function update(deltaTime) {
@@ -1550,19 +1971,26 @@ function update(deltaTime) {
     harbor.gearAngle +=
         CONFIG.gearSpeed * deltaTime;
 
-    // Commit 08: Synchronised gear rotation
     harbor.gearTrainAngle +=
         CONFIG.gearSpeed * deltaTime;
 
     harbor.lightAngle +=
         0.55 * deltaTime;
 
-    // Mechanical capstan rotation
     harbor.capstanAngle +=
         CONFIG.capstanSpeed * deltaTime;
 
-    // Cargo barges gently drift with the harbor current.
-    // Their bobbing and sideways sway are calculated during rendering.
+    // Commit 09: Chain links move with the capstan.
+    harbor.chainOffset +=
+        CONFIG.chainSpeed * deltaTime;
+
+    harbor.chainSway +=
+        0.8 * deltaTime;
+
+    // Keep chain offset within a manageable range.
+    if (harbor.chainOffset >= CONFIG.chainLinkSpacing) {
+        harbor.chainOffset %= CONFIG.chainLinkSpacing;
+    }
 
     if (game.elapsedTime >= CONFIG.duration) {
         game.elapsedTime = CONFIG.duration;
@@ -1577,7 +2005,7 @@ function update(deltaTime) {
 
 
 /* =========================================
-   25. MAIN ANIMATION LOOP
+   26. MAIN ANIMATION LOOP
 ========================================= */
 
 function gameLoop(timestamp) {
@@ -1613,7 +2041,7 @@ function gameLoop(timestamp) {
 
 
 /* =========================================
-   26. EVENT LISTENERS
+   27. EVENT LISTENERS
 ========================================= */
 
 startBtn.addEventListener("click", () => {
@@ -1640,7 +2068,7 @@ soundBtn.addEventListener("click", toggleSound);
 
 
 /* =========================================
-   27. KEYBOARD CONTROLS
+   28. KEYBOARD CONTROLS
 ========================================= */
 
 document.addEventListener("keydown", (event) => {
@@ -1672,7 +2100,7 @@ document.addEventListener("keydown", (event) => {
 
 
 /* =========================================
-   28. INITIALIZE GAME
+   29. INITIALIZE GAME
 ========================================= */
 
 function initializeGame() {
@@ -1686,11 +2114,12 @@ function initializeGame() {
     console.log("Canvas Game Engine Initialized");
     console.log("Mechanical Capstan System Loaded");
     console.log("Advanced Gear Rotation System Loaded");
+    console.log("Animated Anchor Chain System Loaded");
     console.log("Canvas:", GAME_WIDTH, "x", GAME_HEIGHT);
     console.log("Game State:", game.state);
     console.log("--------------------------------");
 }
 
 
-// Start the engine
+// Start the engine.
 initializeGame();
