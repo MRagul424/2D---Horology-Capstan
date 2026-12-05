@@ -1,7 +1,7 @@
 
 /* =========================================
    G1040 - HOROLOGY CAPSTAN
-   COMMIT 10 - ANIMATED CARGO BARGE MOVEMENT
+   COMMIT 11 - MECHANICAL RATCHET SYSTEM
 ========================================= */
 
 
@@ -77,7 +77,13 @@ const CONFIG = {
     // Commit 10: Barge movement settings
     bargeBobStrength: 3.2,
     bargeCurrentSpeed: 0.22,
-    bargeWakeOpacity: 0.12
+    bargeWakeOpacity: 0.12,
+
+    // Commit 11: Mechanical ratchet settings
+    ratchetSpeed: 0.55,
+    ratchetTeeth: 16,
+    ratchetRadius: 25,
+    ratchetLockSpeed: 3.5
 };
 
 
@@ -99,6 +105,13 @@ const harbor = {
     // Commit 10: Water current
     currentOffset: 0,
 
+    // Commit 11: Ratchet animation
+    ratchetAngle: 0,
+    pawlAngle: 0,
+    ratchetLock: 1,
+    ratchetDirection: 1,
+    ratchetPulse: 0,
+
     waveSpeed: 12,
     gearSpeed: 0.25
 };
@@ -119,7 +132,6 @@ const barges = [
         phase: 0.2,
         drift: 0.55,
 
-        // Commit 10: Movement properties
         moveRange: 13,
         moveSpeed: 0.42,
         movePhase: 0.5,
@@ -141,7 +153,6 @@ const barges = [
         phase: 2.1,
         drift: 0.38,
 
-        // Commit 10: Movement properties
         moveRange: 10,
         moveSpeed: 0.32,
         movePhase: 2.2,
@@ -163,7 +174,6 @@ const barges = [
         phase: 4.0,
         drift: 0.48,
 
-        // Commit 10: Movement properties
         moveRange: 15,
         moveSpeed: 0.38,
         movePhase: 4.1,
@@ -330,7 +340,6 @@ function drawHarbor() {
     ctx.fillRect(575, 173, 10, 22);
     ctx.fillRect(572, 168, 16, 5);
 
-    // Rotating lighthouse beam
     const beamSweep = Math.sin(harbor.lightAngle) * 0.34;
 
     ctx.save();
@@ -352,7 +361,6 @@ function drawHarbor() {
     ctx.fill();
     ctx.restore();
 
-    // Lighthouse tower
     ctx.fillStyle = "#d7c6a1";
     ctx.fillRect(805, 101, 27, 129);
 
@@ -1280,7 +1288,344 @@ function drawMechanicalCapstan() {
 
 
 /* =========================================
-   14. CARGO BARGE RENDERING
+   14. COMMIT 11 - MECHANICAL RATCHET
+========================================= */
+
+// Draw individual ratchet teeth.
+function drawRatchetTeeth(radius, teeth) {
+    const toothAngle = (Math.PI * 2) / teeth;
+
+    for (let i = 0; i < teeth; i++) {
+        ctx.save();
+
+        ctx.rotate(i * toothAngle);
+
+        const outerRadius = radius + 7;
+        const innerRadius = radius - 3;
+
+        ctx.beginPath();
+
+        ctx.moveTo(-4, -innerRadius);
+        ctx.lineTo(-5, -outerRadius);
+        ctx.lineTo(5, -outerRadius);
+        ctx.lineTo(4, -innerRadius);
+
+        ctx.closePath();
+
+        const toothGradient = ctx.createLinearGradient(
+            -5, -outerRadius,
+            5, -innerRadius
+        );
+
+        toothGradient.addColorStop(0, "#f1d99c");
+        toothGradient.addColorStop(0.5, "#b98a49");
+        toothGradient.addColorStop(1, "#64452c");
+
+        ctx.fillStyle = toothGradient;
+        ctx.fill();
+
+        ctx.strokeStyle = "#463622";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.restore();
+    }
+}
+
+
+// Draw the rotating ratchet wheel.
+function drawRatchetWheel(x, y, radius) {
+    ctx.save();
+
+    ctx.translate(x, y);
+    ctx.rotate(harbor.ratchetAngle);
+
+    ctx.fillStyle = "rgba(5, 12, 17, 0.35)";
+
+    ctx.beginPath();
+    ctx.arc(3, 4, radius + 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    drawRatchetTeeth(
+        radius,
+        CONFIG.ratchetTeeth
+    );
+
+    const wheelGradient = ctx.createRadialGradient(
+        -radius * 0.3,
+        -radius * 0.3,
+        2,
+        0,
+        0,
+        radius
+    );
+
+    wheelGradient.addColorStop(0, "#f0d99f");
+    wheelGradient.addColorStop(0.35, "#c49a59");
+    wheelGradient.addColorStop(0.75, "#8a6138");
+    wheelGradient.addColorStop(1, "#42332a");
+
+    ctx.fillStyle = wheelGradient;
+
+    ctx.beginPath();
+    ctx.arc(0, 0, radius - 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#edcf8c";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Inner ring.
+    ctx.strokeStyle = "#63482e";
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.69, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Six mechanical spokes.
+    ctx.strokeStyle = "rgba(54, 40, 27, 0.75)";
+    ctx.lineWidth = 4;
+
+    for (let i = 0; i < 6; i++) {
+        const angle = (Math.PI * 2 / 6) * i;
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            Math.cos(angle) * radius * 0.22,
+            Math.sin(angle) * radius * 0.22
+        );
+
+        ctx.lineTo(
+            Math.cos(angle) * radius * 0.66,
+            Math.sin(angle) * radius * 0.66
+        );
+
+        ctx.stroke();
+    }
+
+    // Central hub.
+    const hubGradient = ctx.createRadialGradient(
+        -4, -4, 1,
+        0, 0, radius * 0.3
+    );
+
+    hubGradient.addColorStop(0, "#f6e0a5");
+    hubGradient.addColorStop(0.5, "#c39750");
+    hubGradient.addColorStop(1, "#493629");
+
+    ctx.fillStyle = hubGradient;
+
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#f0d18b";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#26343a";
+
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+
+// Draw the pawl locking arm.
+function drawRatchetPawl(x, y) {
+    ctx.save();
+
+    ctx.translate(x, y);
+    ctx.rotate(harbor.pawlAngle);
+
+    // Arm shadow.
+    ctx.strokeStyle = "rgba(5, 12, 17, 0.4)";
+    ctx.lineWidth = 10;
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-28, 27);
+    ctx.stroke();
+
+    // Main metal arm.
+    const armGradient = ctx.createLinearGradient(
+        0, 0, -28, 27
+    );
+
+    armGradient.addColorStop(0, "#e7ca89");
+    armGradient.addColorStop(0.5, "#a47a43");
+    armGradient.addColorStop(1, "#59412c");
+
+    ctx.strokeStyle = armGradient;
+    ctx.lineWidth = 7;
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-28, 27);
+    ctx.stroke();
+
+    // Arm highlight.
+    ctx.strokeStyle = "rgba(255, 235, 185, 0.65)";
+    ctx.lineWidth = 1.5;
+
+    ctx.beginPath();
+    ctx.moveTo(-2, 1);
+    ctx.lineTo(-27, 25);
+    ctx.stroke();
+
+    // Pawl tip.
+    ctx.fillStyle = "#e0bc78";
+
+    ctx.beginPath();
+    ctx.arc(-28, 27, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#513b28";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Pivot housing.
+    ctx.fillStyle = "#374449";
+
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#e5c17b";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#d9b875";
+
+    ctx.beginPath();
+    ctx.arc(0, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+
+// Ratchet mounting platform.
+function drawRatchetMount() {
+    ctx.save();
+
+    ctx.fillStyle = "rgba(8, 15, 20, 0.3)";
+
+    ctx.beginPath();
+    ctx.ellipse(565, 176, 43, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const mountGradient = ctx.createLinearGradient(
+        0, 165, 0, 185
+    );
+
+    mountGradient.addColorStop(0, "#d4b477");
+    mountGradient.addColorStop(0.5, "#765536");
+    mountGradient.addColorStop(1, "#382c25");
+
+    ctx.fillStyle = mountGradient;
+
+    ctx.beginPath();
+    ctx.roundRect(529, 164, 73, 18, 4);
+    ctx.fill();
+
+    ctx.strokeStyle = "#e1c17f";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    [537, 594].forEach(x => {
+        drawCapstanBolt(x, 173, 2.5);
+    });
+
+    ctx.restore();
+}
+
+
+// Complete ratchet assembly.
+function drawMechanicalRatchet() {
+    ctx.save();
+
+    const x = 565;
+    const y = 137;
+
+    drawRatchetMount();
+
+    drawRatchetWheel(
+        x,
+        y,
+        CONFIG.ratchetRadius
+    );
+
+    drawRatchetPawl(592, 111);
+
+    // Status indicator.
+    const lockGlow = harbor.ratchetLock > 0.5;
+
+    ctx.fillStyle = lockGlow
+        ? "#79c98a"
+        : "#d5a34e";
+
+    ctx.beginPath();
+    ctx.arc(600, 145, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(17, 28, 34, 0.85)";
+    ctx.fillRect(531, 185, 68, 13);
+
+    ctx.font = "700 8px Rajdhani, sans-serif";
+    ctx.textAlign = "center";
+
+    ctx.fillStyle = "#e8c989";
+
+    ctx.fillText(
+        lockGlow ? "RATCHET LOCKED" : "RATCHET RELEASE",
+        565,
+        194
+    );
+
+    ctx.restore();
+}
+
+
+// Update ratchet and pawl animation.
+function updateRatchet(deltaTime) {
+    // Wheel follows capstan movement.
+    harbor.ratchetAngle +=
+        CONFIG.ratchetSpeed *
+        deltaTime *
+        harbor.ratchetDirection;
+
+    // Pawl engagement animation.
+    harbor.ratchetPulse +=
+        CONFIG.ratchetLockSpeed * deltaTime;
+
+    const toothCycle =
+        Math.sin(harbor.ratchetPulse * 2.5);
+
+    const engagement =
+        harbor.ratchetLock > 0.5 ? 1 : 0;
+
+    harbor.pawlAngle =
+        -0.12 +
+        toothCycle * 0.035 * engagement;
+
+    // Keep angles within a manageable range.
+    if (harbor.ratchetAngle > Math.PI * 2) {
+        harbor.ratchetAngle %= Math.PI * 2;
+    }
+
+    if (harbor.ratchetAngle < 0) {
+        harbor.ratchetAngle += Math.PI * 2;
+    }
+}
+
+
+/* =========================================
+   15. CARGO BARGE RENDERING
 ========================================= */
 
 function drawBargeReflection(barge, x, y) {
@@ -1425,37 +1770,31 @@ function drawBargeWake(barge, x, y, movement) {
 ========================================= */
 
 function getBargeMovement(barge) {
-    // Vertical floating movement.
     const bob =
         Math.sin(
             harbor.waterOffset * 0.035 + barge.phase
         ) * CONFIG.bargeBobStrength;
 
-    // Natural horizontal swaying.
     const sway =
         Math.sin(
             harbor.waterOffset * 0.018 + barge.phase
         ) * barge.drift * 8;
 
-    // Smooth horizontal travel.
     const travel =
         Math.sin(
             game.elapsedTime * barge.moveSpeed +
             barge.movePhase
         ) * barge.moveRange;
 
-    // Water current influence.
     const current =
         Math.sin(
             harbor.currentOffset +
             barge.phase
         ) * 4 * barge.currentFactor;
 
-    // Combined movement.
     const x = barge.x + sway + travel + current;
     const y = barge.baseY + bob;
 
-    // Approximate movement direction.
     const movement =
         Math.cos(
             game.elapsedTime * barge.moveSpeed +
@@ -1495,10 +1834,8 @@ function drawCargoBarge(barge) {
 
     ctx.fill();
 
-    // Reflection.
     drawBargeReflection(barge, x, y);
 
-    // Animated wake.
     drawBargeWake(
         barge,
         x,
@@ -1530,7 +1867,6 @@ function drawCargoBarge(barge) {
     ctx.closePath();
     ctx.fill();
 
-    // Hull upper edge.
     ctx.strokeStyle = "#d0a66a";
     ctx.lineWidth = 4;
 
@@ -1577,7 +1913,7 @@ function drawCargoBarge(barge) {
         ctx.stroke();
     }
 
-    // Cargo moves with the barge.
+    // Cargo.
     barge.cargo.forEach(crate => {
         drawCargoCrate(crate, x, y);
     });
@@ -1607,7 +1943,7 @@ function drawCargoBarge(barge) {
         ctx.fill();
     });
 
-    // Barge identification plate.
+    // Identification plate.
     ctx.fillStyle = "rgba(20, 29, 34, 0.82)";
 
     ctx.fillRect(
@@ -1662,7 +1998,7 @@ function drawCargoBarges() {
 
 
 /* =========================================
-   15. DECORATIVE GEAR
+   16. DECORATIVE GEAR
 ========================================= */
 
 function drawGear(x, y, radius, angle) {
@@ -1711,7 +2047,7 @@ function drawGear(x, y, radius, angle) {
 
 
 /* =========================================
-   16. ADVANCED GEAR SYSTEM
+   17. ADVANCED GEAR SYSTEM
 ========================================= */
 
 function drawPrecisionGear(x, y, radius, teeth, angle, color) {
@@ -1906,7 +2242,7 @@ function drawGearTrain() {
 
 
 /* =========================================
-   17. HARBOR DECORATIONS
+   18. HARBOR DECORATIONS
 ========================================= */
 
 function drawDecorations() {
@@ -1955,7 +2291,7 @@ function drawDecorations() {
 
 
 /* =========================================
-   18. COMPLETE SCENE RENDERING
+   19. COMPLETE SCENE RENDERING
 ========================================= */
 
 function render() {
@@ -1969,8 +2305,13 @@ function render() {
     // Commit 09: Animated anchor chains.
     drawAnchorChains();
 
-    // Existing mechanical systems.
+    // Mechanical capstan.
     drawMechanicalCapstan();
+
+    // Commit 11: Mechanical ratchet.
+    drawMechanicalRatchet();
+
+    // Advanced gear system.
     drawGearTrain();
 
     // Commit 10: Moving cargo barges.
@@ -1981,7 +2322,7 @@ function render() {
 
 
 /* =========================================
-   19. GAME HUD UPDATES
+   20. GAME HUD UPDATES
 ========================================= */
 
 function updateHUD() {
@@ -2008,11 +2349,23 @@ function updateHUD() {
     }
 
     $("chainStatus").textContent = chainStatus;
+
+    // Commit 11: Ratchet status.
+    const ratchetStatus = $("ratchetStatus");
+
+    if (ratchetStatus) {
+        ratchetStatus.textContent =
+            game.state === "running"
+                ? "LOCKED"
+                : game.state === "paused"
+                    ? "PAUSED"
+                    : "IDLE";
+    }
 }
 
 
 /* =========================================
-   20. START GAME
+   21. START GAME
 ========================================= */
 
 function startGame() {
@@ -2031,7 +2384,7 @@ function startGame() {
 
 
 /* =========================================
-   21. PAUSE GAME
+   22. PAUSE GAME
 ========================================= */
 
 function pauseGame() {
@@ -2047,7 +2400,7 @@ function pauseGame() {
 
 
 /* =========================================
-   22. RESUME GAME
+   23. RESUME GAME
 ========================================= */
 
 function resumeGame() {
@@ -2064,7 +2417,7 @@ function resumeGame() {
 
 
 /* =========================================
-   23. RESTART GAME
+   24. RESTART GAME
 ========================================= */
 
 function restartGame() {
@@ -2090,6 +2443,13 @@ function restartGame() {
     // Commit 10: Reset water current.
     harbor.currentOffset = 0;
 
+    // Commit 11: Reset ratchet system.
+    harbor.ratchetAngle = 0;
+    harbor.pawlAngle = 0;
+    harbor.ratchetLock = 1;
+    harbor.ratchetDirection = 1;
+    harbor.ratchetPulse = 0;
+
     startOverlay.classList.remove("hidden");
     pauseOverlay.classList.add("hidden");
 
@@ -2102,7 +2462,7 @@ function restartGame() {
 
 
 /* =========================================
-   24. SOUND SETTING
+   25. SOUND SETTING
 ========================================= */
 
 function toggleSound() {
@@ -2120,7 +2480,7 @@ function toggleSound() {
 
 
 /* =========================================
-   25. GAME UPDATE
+   26. GAME UPDATE
 ========================================= */
 
 function update(deltaTime) {
@@ -2154,6 +2514,9 @@ function update(deltaTime) {
     harbor.currentOffset +=
         CONFIG.bargeCurrentSpeed * deltaTime;
 
+    // Commit 11: Ratchet animation.
+    updateRatchet(deltaTime);
+
     // Keep chain offset within a manageable range.
     if (harbor.chainOffset >= CONFIG.chainLinkSpacing) {
         harbor.chainOffset %= CONFIG.chainLinkSpacing;
@@ -2172,7 +2535,7 @@ function update(deltaTime) {
 
 
 /* =========================================
-   26. MAIN ANIMATION LOOP
+   27. MAIN ANIMATION LOOP
 ========================================= */
 
 function gameLoop(timestamp) {
@@ -2208,7 +2571,7 @@ function gameLoop(timestamp) {
 
 
 /* =========================================
-   27. EVENT LISTENERS
+   28. EVENT LISTENERS
 ========================================= */
 
 startBtn.addEventListener("click", () => {
@@ -2235,7 +2598,7 @@ soundBtn.addEventListener("click", toggleSound);
 
 
 /* =========================================
-   28. KEYBOARD CONTROLS
+   29. KEYBOARD CONTROLS
 ========================================= */
 
 document.addEventListener("keydown", (event) => {
@@ -2267,7 +2630,7 @@ document.addEventListener("keydown", (event) => {
 
 
 /* =========================================
-   29. INITIALIZE GAME
+   30. INITIALIZE GAME
 ========================================= */
 
 function initializeGame() {
@@ -2283,6 +2646,7 @@ function initializeGame() {
     console.log("Advanced Gear Rotation System Loaded");
     console.log("Animated Anchor Chain System Loaded");
     console.log("Animated Cargo Barge Movement System Loaded");
+    console.log("Mechanical Ratchet System Loaded");
     console.log("Water Current System Loaded");
     console.log("Canvas:", GAME_WIDTH, "x", GAME_HEIGHT);
     console.log("Game State:", game.state);
