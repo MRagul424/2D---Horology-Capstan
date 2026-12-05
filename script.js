@@ -1,82 +1,60 @@
-
-/* =========================================
-   G1040 - HOROLOGY CAPSTAN
-   COMMIT 13 - ADVANCED MECHANICAL CONTROLS
+/* ========================================= G1040 - HOROLOGY CAPSTAN
+COMMIT 14 - MECHANICAL CLUTCH & TORQUE TRANSMISSION
 ========================================= */
 
-
-/* =========================================
-   1. DOM ELEMENTS
+/* ========================================= 1. DOM ELEMENTS
 ========================================= */
 
 const $ = (id) => document.getElementById(id);
 
-const canvas = $("gameCanvas");
+const canvas = $(“gameCanvas”);
 
-if (!canvas) {
-    throw new Error("Canvas element #gameCanvas was not found.");
-}
+if (!canvas) { throw new Error(“Canvas element #gameCanvas was not
+found.”); }
 
-const ctx = canvas.getContext("2d");
+const ctx = canvas.getContext(“2d”);
 
-if (!ctx) {
-    throw new Error("Unable to initialize the Canvas 2D context.");
-}
+if (!ctx) { throw new Error(“Unable to initialize the Canvas 2D
+context.”); }
 
-const startOverlay = $("startOverlay");
-const pauseOverlay = $("pauseOverlay");
+const startOverlay = $(“startOverlay”); const pauseOverlay =
+$(“pauseOverlay”);
 
-const startBtn = $("startBtn");
-const pauseBtn = $("pauseBtn");
-const resumeBtn = $("resumeBtn");
-const restartBtn = $("restartBtn");
-const soundBtn = $("soundBtn");
+const startBtn = $(“startBtn”); const pauseBtn = $(“pauseBtn”); const
+resumeBtn = $(“resumeBtn”); const restartBtn = $(“restartBtn”); const
+soundBtn = $(“soundBtn”);
 
-
-/* =========================================
-   2. CANVAS CONFIGURATION
+/* ========================================= 2. CANVAS CONFIGURATION
 ========================================= */
 
-const GAME_WIDTH = 1000;
-const GAME_HEIGHT = 560;
+const GAME_WIDTH = 1000; const GAME_HEIGHT = 560;
 
-canvas.width = GAME_WIDTH;
-canvas.height = GAME_HEIGHT;
+canvas.width = GAME_WIDTH; canvas.height = GAME_HEIGHT;
 
-ctx.lineCap = "round";
-ctx.lineJoin = "round";
+ctx.lineCap = “round”; ctx.lineJoin = “round”;
 
-
-/* =========================================
-   3. GAME STATE
+/* ========================================= 3. GAME STATE
 ========================================= */
 
-const game = {
-    state: "ready",
-    score: 0,
-    elapsedTime: 0,
-    deltaTime: 0,
-    lastFrame: 0,
-    fps: 0,
-    frameCount: 0,
-    fpsTimer: 0,
-    soundEnabled: true,
+const game = { state: “ready”, score: 0, elapsedTime: 0, deltaTime: 0,
+lastFrame: 0, fps: 0, frameCount: 0, fpsTimer: 0, soundEnabled: true,
 
     // Commit 12: Mechanical brake.
     brakeEngaged: false,
 
     // Commit 13: Mechanical power control.
-    powerLevel: 2
+    powerLevel: 2,
+
+    // Commit 14: Mechanical clutch and torque transmission.
+    clutchEngaged: true,
+    clutchEngagement: 1
+
 };
 
-
-/* =========================================
-   4. GAME CONFIGURATION
+/* ========================================= 4. GAME CONFIGURATION
 ========================================= */
 
-const CONFIG = {
-    duration: 150,
-    targetBarges: 3,
+const CONFIG = { duration: 150, targetBarges: 3,
 
     backgroundColor: "#142b3a",
     waterColor: "#24516a",
@@ -115,20 +93,18 @@ const CONFIG = {
         { name: "HIGH", multiplier: 1.25 }
     ],
 
-    controlLeverSpeed: 6
+    controlLeverSpeed: 6,
+
+    // Commit 14: Smooth clutch engagement response.
+    clutchResponseSpeed: 3.5
+
 };
 
-
-/* =========================================
-   5. HARBOR ENVIRONMENT
+/* ========================================= 5. HARBOR ENVIRONMENT
 ========================================= */
 
-const harbor = {
-    waterOffset: 0,
-    gearAngle: 0,
-    lightAngle: 0,
-    capstanAngle: 0,
-    gearTrainAngle: 0,
+const harbor = { waterOffset: 0, gearAngle: 0, lightAngle: 0,
+capstanAngle: 0, gearTrainAngle: 0,
 
     // Commit 09: Anchor chain.
     chainOffset: 0,
@@ -154,23 +130,14 @@ const harbor = {
 
     waveSpeed: 12,
     gearSpeed: 0.25
+
 };
 
-
-/* =========================================
-   6. CARGO BARGE DATA
+/* ========================================= 6. CARGO BARGE DATA
 ========================================= */
 
-const barges = [
-    {
-        id: 1,
-        name: "NORTH CARGO",
-        x: 185,
-        baseY: 382,
-        width: 176,
-        height: 54,
-        phase: 0.2,
-        drift: 0.55,
+const barges = [ { id: 1, name: “NORTH CARGO”, x: 185, baseY: 382,
+width: 176, height: 54, phase: 0.2, drift: 0.55,
 
         moveRange: 13,
         moveSpeed: 0.42,
@@ -225,33 +192,26 @@ const barges = [
             { x: 108, y: -35, w: 38, h: 28, color: "#c08b50" }
         ]
     }
+
 ];
 
-
-/* =========================================
-   7. HELPER FUNCTIONS
+/* ========================================= 7. HELPER FUNCTIONS
 ========================================= */
 
-function clamp(value, min, max) {
-    return Math.max(min, Math.min(max, value));
-}
+function clamp(value, min, max) { return Math.max(min, Math.min(max,
+value)); }
 
-
-function formatTime(seconds) {
-    const remaining = Math.max(
-        0,
-        Math.ceil(CONFIG.duration - seconds)
-    );
+function formatTime(seconds) { const remaining = Math.max( 0,
+Math.ceil(CONFIG.duration - seconds) );
 
     const minutes = Math.floor(remaining / 60);
     const secs = remaining % 60;
 
     return `${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+
 }
 
-
-function drawText(text, x, y, size, color, align = "left") {
-    ctx.save();
+function drawText(text, x, y, size, color, align = “left”) { ctx.save();
 
     ctx.font = `600 ${size}px Rajdhani, sans-serif`;
     ctx.fillStyle = color;
@@ -260,27 +220,17 @@ function drawText(text, x, y, size, color, align = "left") {
     ctx.fillText(text, x, y);
 
     ctx.restore();
+
 }
 
+/* ========================================= 8. COMMIT 13 - POWER
+CONTROL HELPERS ========================================= */
 
-/* =========================================
-   8. COMMIT 13 - POWER CONTROL HELPERS
-========================================= */
+function getPowerSettings() { return CONFIG.powerLevels[
+clamp(game.powerLevel, 0, CONFIG.powerLevels.length - 1) ]; }
 
-function getPowerSettings() {
-    return CONFIG.powerLevels[
-        clamp(game.powerLevel, 0, CONFIG.powerLevels.length - 1)
-    ];
-}
-
-
-function setPowerLevel(level) {
-    if (
-        game.state !== "running" &&
-        game.state !== "paused"
-    ) {
-        return;
-    }
+function setPowerLevel(level) { if ( game.state !== “running” &&
+game.state !== “paused” ) { return; }
 
     const previousLevel = game.powerLevel;
 
@@ -298,36 +248,67 @@ function setPowerLevel(level) {
     }
 
     updateHUD();
+
 }
 
+function increasePower() { setPowerLevel(game.powerLevel + 1); }
 
-function increasePower() {
-    setPowerLevel(game.powerLevel + 1);
+function decreasePower() { setPowerLevel(game.powerLevel - 1); }
+
+/* ========================================= 8A. COMMIT 14 - MECHANICAL
+CLUTCH CONTROL ========================================= */
+
+function getClutchMultiplier() { return clamp(game.clutchEngagement, 0,
+1); }
+
+function toggleMechanicalClutch() { if (game.state !== “running” &&
+game.state !== “paused”) return;
+
+    game.clutchEngaged = !game.clutchEngaged;
+
+    console.log(
+        game.clutchEngaged
+            ? "Mechanical clutch: ENGAGING"
+            : "Mechanical clutch: DISENGAGING"
+    );
+
+    updateHUD();
+
 }
 
+function updateMechanicalClutch(deltaTime) { const target =
+game.clutchEngaged ? 1 : 0; const smoothing = Math.min( 1,
+CONFIG.clutchResponseSpeed * deltaTime );
 
-function decreasePower() {
-    setPowerLevel(game.powerLevel - 1);
+    game.clutchEngagement +=
+        (target - game.clutchEngagement) * smoothing;
+
+    game.clutchEngagement = clamp(
+        game.clutchEngagement,
+        0,
+        1
+    );
+
 }
 
-
-function getMechanicalMultiplier() {
-    const powerMultiplier = getPowerSettings().multiplier;
+function getMechanicalMultiplier() { const powerMultiplier =
+getPowerSettings().multiplier;
 
     const brakeMultiplier = game.brakeEngaged
         ? CONFIG.brakeSlowFactor
         : 1;
 
-    return powerMultiplier * brakeMultiplier;
+    const clutchMultiplier = getClutchMultiplier();
+
+    return powerMultiplier * brakeMultiplier * clutchMultiplier;
+
 }
 
-
-/* =========================================
-   9. SKY RENDERING
+/* ========================================= 9. SKY RENDERING
 ========================================= */
 
-function drawSky() {
-    const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+function drawSky() { const gradient = ctx.createLinearGradient(0, 0, 0,
+300);
 
     gradient.addColorStop(0, "#182d40");
     gradient.addColorStop(0.6, "#34556a");
@@ -358,15 +339,14 @@ function drawSky() {
         ctx.ellipse(x, y, 55, 9, 0, 0, Math.PI * 2);
         ctx.fill();
     }
+
 }
 
-
-/* =========================================
-   10. DISTANT HARBOR
+/* ========================================= 10. DISTANT HARBOR
 ========================================= */
 
-function drawHarbor() {
-    const hillGradient = ctx.createLinearGradient(0, 205, 0, 330);
+function drawHarbor() { const hillGradient = ctx.createLinearGradient(0,
+205, 0, 330);
 
     hillGradient.addColorStop(0, "#40565a");
     hillGradient.addColorStop(1, "#263b43");
@@ -508,15 +488,14 @@ function drawHarbor() {
         ctx.arc(x + 2, y - 26, 4, 0, Math.PI * 2);
         ctx.fill();
     });
+
 }
 
-
-/* =========================================
-   11. WATER RENDERING
+/* ========================================= 11. WATER RENDERING
 ========================================= */
 
-function drawWater() {
-    const gradient = ctx.createLinearGradient(0, 290, 0, GAME_HEIGHT);
+function drawWater() { const gradient = ctx.createLinearGradient(0, 290,
+0, GAME_HEIGHT);
 
     gradient.addColorStop(0, "#477b89");
     gradient.addColorStop(0.28, "#2d667c");
@@ -589,16 +568,14 @@ function drawWater() {
     }
 
     ctx.restore();
+
 }
 
-
-/* =========================================
-   12. DOCK RENDERING
+/* ========================================= 12. DOCK RENDERING
 ========================================= */
 
-function drawDock() {
-    ctx.fillStyle = "#342d28";
-    ctx.fillRect(0, 278, GAME_WIDTH, 78);
+function drawDock() { ctx.fillStyle = “#342d28”; ctx.fillRect(0, 278,
+GAME_WIDTH, 78);
 
     const dockGradient = ctx.createLinearGradient(0, 270, 0, 305);
 
@@ -673,15 +650,13 @@ function drawDock() {
         ctx.ellipse(x, 286, 5, 2, 0, 0, Math.PI * 2);
         ctx.stroke();
     });
+
 }
 
+/* ========================================= 13. COMMIT 09 - ANCHOR
+CHAIN SYSTEM ========================================= */
 
-/* =========================================
-   13. COMMIT 09 - ANCHOR CHAIN SYSTEM
-========================================= */
-
-function getBezierPoint(t, p0, p1, p2, p3) {
-    const inverse = 1 - t;
+function getBezierPoint(t, p0, p1, p2, p3) { const inverse = 1 - t;
 
     const a = inverse * inverse * inverse;
     const b = 3 * inverse * inverse * t;
@@ -701,12 +676,11 @@ function getBezierPoint(t, p0, p1, p2, p3) {
             c * p2.y +
             d * p3.y
     };
+
 }
 
-
-function createChainPath(p0, p1, p2, p3) {
-    const points = [];
-    const steps = 100;
+function createChainPath(p0, p1, p2, p3) { const points = []; const
+steps = 100;
 
     let totalLength = 0;
 
@@ -729,12 +703,11 @@ function createChainPath(p0, p1, p2, p3) {
     }
 
     return { points, length: totalLength };
+
 }
 
-
-function getChainPosition(path, distance) {
-    const points = path.points;
-    const target = clamp(distance, 0, path.length);
+function getChainPosition(path, distance) { const points = path.points;
+const target = clamp(distance, 0, path.length);
 
     for (let i = 1; i < points.length; i++) {
         if (points[i].distance >= target) {
@@ -771,11 +744,10 @@ function getChainPosition(path, distance) {
             last.x - previous.x
         )
     };
+
 }
 
-
-function drawChainLink(x, y, angle, alternate = false) {
-    ctx.save();
+function drawChainLink(x, y, angle, alternate = false) { ctx.save();
 
     ctx.translate(x, y);
     ctx.rotate(angle + (alternate ? Math.PI / 2 : 0));
@@ -809,11 +781,11 @@ function drawChainLink(x, y, angle, alternate = false) {
     ctx.stroke();
 
     ctx.restore();
+
 }
 
-
-function drawAnchorChain(p0, p1, p2, p3, phase = 0) {
-    const path = createChainPath(p0, p1, p2, p3);
+function drawAnchorChain(p0, p1, p2, p3, phase = 0) { const path =
+createChainPath(p0, p1, p2, p3);
 
     ctx.save();
 
@@ -876,11 +848,10 @@ function drawAnchorChain(p0, p1, p2, p3, phase = 0) {
 
         linkIndex++;
     }
+
 }
 
-
-function drawAnchorFitting(x, y, angle) {
-    ctx.save();
+function drawAnchorFitting(x, y, angle) { ctx.save();
 
     ctx.translate(x, y);
     ctx.rotate(angle);
@@ -940,11 +911,10 @@ function drawAnchorFitting(x, y, angle) {
     ctx.fill();
 
     ctx.restore();
+
 }
 
-
-function drawChainGuide(x, y, angle) {
-    ctx.save();
+function drawChainGuide(x, y, angle) { ctx.save();
 
     ctx.translate(x, y);
     ctx.rotate(angle);
@@ -970,11 +940,11 @@ function drawChainGuide(x, y, angle) {
     ctx.stroke();
 
     ctx.restore();
+
 }
 
-
-function drawAnchorChains() {
-    const sway = Math.sin(harbor.chainSway) * 2;
+function drawAnchorChains() { const sway = Math.sin(harbor.chainSway) *
+2;
 
     const leftStart = { x: 462, y: 210 };
     const leftControl1 = { x: 430, y: 224 + sway };
@@ -1007,11 +977,10 @@ function drawAnchorChains() {
 
     drawAnchorFitting(365, 365, 0.1);
     drawAnchorFitting(635, 365, -0.1);
+
 }
 
-
-function drawChainConnection() {
-    ctx.save();
+function drawChainConnection() { ctx.save();
 
     ctx.strokeStyle = "#d6b779";
     ctx.lineWidth = 4;
@@ -1027,18 +996,14 @@ function drawChainConnection() {
     ctx.stroke();
 
     ctx.restore();
+
 }
 
+/* ========================================= 14. MECHANICAL CAPSTAN
+SYSTEM ========================================= */
 
-/* =========================================
-   14. MECHANICAL CAPSTAN SYSTEM
-========================================= */
-
-function drawCapstanBolt(x, y, radius = 3) {
-    ctx.fillStyle = "#d6b779";
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.fill();
+function drawCapstanBolt(x, y, radius = 3) { ctx.fillStyle = “#d6b779”;
+ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
 
     ctx.strokeStyle = "#5c4931";
     ctx.lineWidth = 1;
@@ -1047,11 +1012,11 @@ function drawCapstanBolt(x, y, radius = 3) {
     ctx.moveTo(x - radius * 0.55, y);
     ctx.lineTo(x + radius * 0.55, y);
     ctx.stroke();
+
 }
 
-
-function drawCapstanBase() {
-    const baseGradient = ctx.createLinearGradient(0, 0, 0, 24);
+function drawCapstanBase() { const baseGradient =
+ctx.createLinearGradient(0, 0, 0, 24);
 
     baseGradient.addColorStop(0, "#d3ad69");
     baseGradient.addColorStop(0.45, "#765337");
@@ -1112,11 +1077,11 @@ function drawCapstanBase() {
         drawCapstanBolt(x, 222, 3);
         drawCapstanBolt(x, 244, 3);
     });
+
 }
 
-
-function drawCapstanDrum() {
-    const drumGradient = ctx.createLinearGradient(425, 0, 575, 0);
+function drawCapstanDrum() { const drumGradient =
+ctx.createLinearGradient(425, 0, 575, 0);
 
     drumGradient.addColorStop(0, "#49382d");
     drumGradient.addColorStop(0.18, "#b17d42");
@@ -1189,11 +1154,11 @@ function drawCapstanDrum() {
     ctx.beginPath();
     ctx.arc(500, 205, 7, 0, Math.PI * 2);
     ctx.fill();
+
 }
 
-
-function drawCapstanAxle() {
-    const axleGradient = ctx.createLinearGradient(490, 0, 510, 0);
+function drawCapstanAxle() { const axleGradient =
+ctx.createLinearGradient(490, 0, 510, 0);
 
     axleGradient.addColorStop(0, "#4b5556");
     axleGradient.addColorStop(0.35, "#e1d2a5");
@@ -1234,11 +1199,10 @@ function drawCapstanAxle() {
     ctx.fill();
 
     drawCapstanBolt(500, 150, 2.5);
+
 }
 
-
-function drawCapstanHandle() {
-    ctx.save();
+function drawCapstanHandle() { ctx.save();
 
     ctx.translate(500, 169);
     ctx.rotate(harbor.capstanAngle);
@@ -1299,11 +1263,10 @@ function drawCapstanHandle() {
     ctx.fill();
 
     ctx.restore();
+
 }
 
-
-function drawCapstanRope() {
-    ctx.save();
+function drawCapstanRope() { ctx.save();
 
     ctx.strokeStyle = "#d7b779";
     ctx.lineWidth = 3;
@@ -1325,11 +1288,10 @@ function drawCapstanRope() {
     ctx.stroke();
 
     ctx.restore();
+
 }
 
-
-function drawMechanicalCapstan() {
-    ctx.save();
+function drawMechanicalCapstan() { ctx.save();
 
     ctx.fillStyle = "rgba(8, 15, 20, 0.25)";
     ctx.beginPath();
@@ -1355,15 +1317,14 @@ function drawMechanicalCapstan() {
     ctx.fillText("G1040 CAPSTAN", 500, 259);
 
     ctx.restore();
+
 }
 
+/* ========================================= 15. COMMIT 11 - MECHANICAL
+RATCHET ========================================= */
 
-/* =========================================
-   15. COMMIT 11 - MECHANICAL RATCHET
-========================================= */
-
-function drawRatchetTeeth(radius, teeth) {
-    const toothAngle = (Math.PI * 2) / teeth;
+function drawRatchetTeeth(radius, teeth) { const toothAngle = (Math.PI *
+2) / teeth;
 
     for (let i = 0; i < teeth; i++) {
         ctx.save();
@@ -1397,11 +1358,10 @@ function drawRatchetTeeth(radius, teeth) {
 
         ctx.restore();
     }
+
 }
 
-
-function drawRatchetWheel(x, y, radius) {
-    ctx.save();
+function drawRatchetWheel(x, y, radius) { ctx.save();
 
     ctx.translate(x, y);
     ctx.rotate(harbor.ratchetAngle);
@@ -1487,11 +1447,10 @@ function drawRatchetWheel(x, y, radius) {
     ctx.fill();
 
     ctx.restore();
+
 }
 
-
-function drawRatchetPawl(x, y) {
-    ctx.save();
+function drawRatchetPawl(x, y) { ctx.save();
 
     ctx.translate(x, y);
     ctx.rotate(harbor.pawlAngle);
@@ -1550,11 +1509,10 @@ function drawRatchetPawl(x, y) {
     ctx.fill();
 
     ctx.restore();
+
 }
 
-
-function drawRatchetMount() {
-    ctx.save();
+function drawRatchetMount() { ctx.save();
 
     ctx.fillStyle = "rgba(8, 15, 20, 0.3)";
     ctx.beginPath();
@@ -1581,11 +1539,10 @@ function drawRatchetMount() {
     });
 
     ctx.restore();
+
 }
 
-
-function drawMechanicalRatchet() {
-    ctx.save();
+function drawMechanicalRatchet() { ctx.save();
 
     const x = 565;
     const y = 137;
@@ -1617,11 +1574,11 @@ function drawMechanicalRatchet() {
     );
 
     ctx.restore();
+
 }
 
-
-function updateRatchet(deltaTime) {
-    const mechanicalMultiplier = getMechanicalMultiplier();
+function updateRatchet(deltaTime) { const mechanicalMultiplier =
+getMechanicalMultiplier();
 
     harbor.ratchetAngle +=
         CONFIG.ratchetSpeed *
@@ -1644,15 +1601,13 @@ function updateRatchet(deltaTime) {
     if (harbor.ratchetAngle < 0) {
         harbor.ratchetAngle += Math.PI * 2;
     }
+
 }
 
+/* ========================================= 16. COMMIT 12 - ADVANCED
+MECHANICAL BRAKE ========================================= */
 
-/* =========================================
-   16. COMMIT 12 - ADVANCED MECHANICAL BRAKE
-========================================= */
-
-function drawBrakeMount() {
-    ctx.save();
+function drawBrakeMount() { ctx.save();
 
     ctx.fillStyle = "rgba(5, 12, 17, 0.3)";
     ctx.fillRect(535, 226, 58, 30);
@@ -1675,11 +1630,10 @@ function drawBrakeMount() {
     });
 
     ctx.restore();
+
 }
 
-
-function drawBrakeShoe() {
-    ctx.save();
+function drawBrakeShoe() { ctx.save();
 
     const pressure = harbor.brakePressure;
 
@@ -1707,11 +1661,10 @@ function drawBrakeShoe() {
     ctx.fill();
 
     ctx.restore();
+
 }
 
-
-function drawBrakeLever() {
-    ctx.save();
+function drawBrakeLever() { ctx.save();
 
     const pivotX = 570;
     const pivotY = 240;
@@ -1765,11 +1718,10 @@ function drawBrakeLever() {
     ctx.fill();
 
     ctx.restore();
+
 }
 
-
-function drawMechanicalBrake() {
-    ctx.save();
+function drawMechanicalBrake() { ctx.save();
 
     drawBrakeMount();
     drawBrakeShoe();
@@ -1796,11 +1748,11 @@ function drawMechanicalBrake() {
     );
 
     ctx.restore();
+
 }
 
-
-function updateMechanicalBrake(deltaTime) {
-    const targetAngle = game.brakeEngaged ? -0.65 : 0;
+function updateMechanicalBrake(deltaTime) { const targetAngle =
+game.brakeEngaged ? -0.65 : 0;
 
     const targetPressure = game.brakeEngaged
         ? CONFIG.brakeShoePressure
@@ -1824,16 +1776,11 @@ function updateMechanicalBrake(deltaTime) {
         0,
         CONFIG.brakeShoePressure
     );
+
 }
 
-
-function toggleMechanicalBrake() {
-    if (
-        game.state !== "running" &&
-        game.state !== "paused"
-    ) {
-        return;
-    }
+function toggleMechanicalBrake() { if ( game.state !== “running” &&
+game.state !== “paused” ) { return; }
 
     game.brakeEngaged = !game.brakeEngaged;
 
@@ -1844,15 +1791,13 @@ function toggleMechanicalBrake() {
     );
 
     updateHUD();
+
 }
 
+/* ========================================= 17. COMMIT 13 - MECHANICAL
+CONTROL PANEL ========================================= */
 
-/* =========================================
-   17. COMMIT 13 - MECHANICAL CONTROL PANEL
-========================================= */
-
-function drawMechanicalControlPanel() {
-    ctx.save();
+function drawMechanicalControlPanel() { ctx.save();
 
     const x = 20;
     const y = 20;
@@ -1982,11 +1927,11 @@ function drawMechanicalControlPanel() {
     );
 
     ctx.restore();
+
 }
 
-
-function updateMechanicalControls(deltaTime) {
-    const targetAngle = -0.35 + game.powerLevel * 0.23;
+function updateMechanicalControls(deltaTime) { const targetAngle =
+-0.35 + game.powerLevel * 0.23;
 
     const smoothing = Math.min(
         1,
@@ -1995,16 +1940,134 @@ function updateMechanicalControls(deltaTime) {
 
     harbor.controlLeverAngle +=
         (targetAngle - harbor.controlLeverAngle) * smoothing;
+
 }
 
+/* ========================================= 17A. COMMIT 14 - MECHANICAL
+CLUTCH ASSEMBLY ========================================= */
 
-/* =========================================
-   18. CARGO BARGE RENDERING
+function drawClutchPlate(x, y, radius, rotation, engaged) { ctx.save();
+ctx.translate(x, y); ctx.rotate(rotation);
+
+    const plateGradient = ctx.createRadialGradient(
+        0, 0, radius * 0.2,
+        0, 0, radius
+    );
+
+    plateGradient.addColorStop(0, "#d9bd82");
+    plateGradient.addColorStop(0.65, "#80613d");
+    plateGradient.addColorStop(1, "#29353a");
+
+    ctx.fillStyle = plateGradient;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = engaged ? "#e8c987" : "#879397";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(27, 36, 39, 0.85)";
+    ctx.lineWidth = 3;
+
+    for (let i = 0; i < 8; i++) {
+        const angle = i * Math.PI / 4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * (radius * 0.42), Math.sin(angle) * (radius * 0.42));
+        ctx.lineTo(Math.cos(angle) * (radius * 0.86), Math.sin(angle) * (radius * 0.86));
+        ctx.stroke();
+    }
+
+    ctx.fillStyle = "#29343a";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#e6c783";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.restore();
+
+}
+
+function drawMechanicalClutch() { ctx.save();
+
+    const x = 635;
+    const y = 305;
+    const engagement = getClutchMultiplier();
+    const separation = 5 + (1 - engagement) * 17;
+    const rotation = harbor.gearTrainAngle * 0.7;
+    const engaged = game.clutchEngaged;
+
+    // Shadow and support bracket.
+    ctx.fillStyle = "rgba(5, 12, 17, 0.28)";
+    ctx.fillRect(x - 51, y + 27, 102, 12);
+
+    const mount = ctx.createLinearGradient(x, y + 20, x, y + 38);
+    mount.addColorStop(0, "#d4b477");
+    mount.addColorStop(1, "#4a392b");
+    ctx.fillStyle = mount;
+    ctx.fillRect(x - 48, y + 20, 96, 13);
+    ctx.strokeStyle = "#e0c184";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x - 48, y + 20, 96, 13);
+
+    // Transmission shaft.
+    ctx.strokeStyle = "#b7a17a";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(x - 62, y);
+    ctx.lineTo(x + 62, y);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#f0d79d";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 62, y - 2);
+    ctx.lineTo(x + 62, y - 2);
+    ctx.stroke();
+
+    // Two friction plates move together as the clutch engages.
+    drawClutchPlate(x - separation, y, 24, rotation, engaged);
+    drawClutchPlate(x + separation, y, 24, -rotation, engaged);
+
+    // Engagement glow communicates torque transfer.
+    if (engagement > 0.03) {
+        ctx.globalAlpha = 0.15 + engagement * 0.45;
+        ctx.strokeStyle = "#e6bd70";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, 32, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * engagement);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+    }
+
+    // Compact clutch status plate.
+    ctx.fillStyle = "rgba(17, 28, 34, 0.92)";
+    ctx.fillRect(x - 54, y + 43, 108, 31);
+    ctx.strokeStyle = "#b99355";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x - 54, y + 43, 108, 31);
+
+    ctx.textAlign = "center";
+    ctx.font = "700 10px Rajdhani, sans-serif";
+    ctx.fillStyle = engaged ? "#8fd0a0" : "#e5a36d";
+    ctx.fillText(engaged ? "CLUTCH ENGAGED" : "CLUTCH RELEASED", x, y + 56);
+
+    ctx.font = "600 9px Rajdhani, sans-serif";
+    ctx.fillStyle = "#e8c989";
+    ctx.fillText(`TORQUE ${Math.round(engagement * 100)}%`, x, y + 68);
+
+    ctx.restore();
+
+}
+
+/* ========================================= 18. CARGO BARGE RENDERING
 ========================================= */
 
-function drawBargeReflection(barge, x, y) {
-    ctx.save();
-    ctx.globalAlpha = 0.16;
+function drawBargeReflection(barge, x, y) { ctx.save(); ctx.globalAlpha
+= 0.16;
 
     const reflectionGradient = ctx.createLinearGradient(
         0, y, 0, y + barge.height + 30
@@ -2037,12 +2100,11 @@ function drawBargeReflection(barge, x, y) {
     }
 
     ctx.restore();
+
 }
 
-
-function drawCargoCrate(crate, x, y) {
-    const cx = x + crate.x;
-    const cy = y + crate.y;
+function drawCargoCrate(crate, x, y) { const cx = x + crate.x; const cy
+= y + crate.y;
 
     ctx.fillStyle = "rgba(10, 20, 25, 0.28)";
     ctx.fillRect(cx + 3, cy + 4, crate.w, crate.h);
@@ -2086,11 +2148,10 @@ function drawCargoCrate(crate, x, y) {
         ctx.arc(px, py, 1.5, 0, Math.PI * 2);
         ctx.fill();
     });
+
 }
 
-
-function drawBargeWake(barge, x, y, movement) {
-    ctx.save();
+function drawBargeWake(barge, x, y, movement) { ctx.save();
 
     const wakeStrength = Math.abs(movement);
 
@@ -2132,14 +2193,11 @@ function drawBargeWake(barge, x, y, movement) {
     }
 
     ctx.restore();
+
 }
 
-
-function getBargeMovement(barge) {
-    const bob =
-        Math.sin(
-            harbor.waterOffset * 0.035 + barge.phase
-        ) * CONFIG.bargeBobStrength;
+function getBargeMovement(barge) { const bob = Math.sin(
+harbor.waterOffset * 0.035 + barge.phase ) * CONFIG.bargeBobStrength;
 
     const sway =
         Math.sin(
@@ -2168,11 +2226,11 @@ function getBargeMovement(barge) {
         ) * barge.moveRange * barge.moveSpeed;
 
     return { x, y, movement };
+
 }
 
-
-function drawCargoBarge(barge) {
-    const movement = getBargeMovement(barge);
+function drawCargoBarge(barge) { const movement =
+getBargeMovement(barge);
 
     const x = movement.x;
     const y = movement.y;
@@ -2324,24 +2382,17 @@ function drawCargoBarge(barge) {
     ctx.stroke();
 
     ctx.restore();
+
 }
 
+function drawCargoBarges() { […barges] .sort((a, b) => a.baseY -
+b.baseY) .forEach(drawCargoBarge); }
 
-function drawCargoBarges() {
-    [...barges]
-        .sort((a, b) => a.baseY - b.baseY)
-        .forEach(drawCargoBarge);
-}
-
-
-/* =========================================
-   19. DECORATIVE GEAR
+/* ========================================= 19. DECORATIVE GEAR
 ========================================= */
 
-function drawGear(x, y, radius, angle) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
+function drawGear(x, y, radius, angle) { ctx.save(); ctx.translate(x,
+y); ctx.rotate(angle);
 
     ctx.fillStyle = "#a77b3e";
 
@@ -2381,15 +2432,14 @@ function drawGear(x, y, radius, angle) {
     ctx.fill();
 
     ctx.restore();
+
 }
 
-
-/* =========================================
-   20. ADVANCED GEAR SYSTEM
+/* ========================================= 20. ADVANCED GEAR SYSTEM
 ========================================= */
 
 function drawPrecisionGear(x, y, radius, teeth, angle, color) {
-    ctx.save();
+ctx.save();
 
     ctx.translate(x, y);
     ctx.rotate(angle);
@@ -2510,11 +2560,10 @@ function drawPrecisionGear(x, y, radius, teeth, angle, color) {
     ctx.stroke();
 
     ctx.restore();
+
 }
 
-
-function drawGearTrain() {
-    ctx.save();
+function drawGearTrain() { ctx.save();
 
     const plateGradient = ctx.createLinearGradient(
         0, 165, 0, 267
@@ -2576,17 +2625,14 @@ function drawGearTrain() {
     ctx.fillText("SYNCHRONISED GEAR TRAIN", 688, 258);
 
     ctx.restore();
+
 }
 
-
-/* =========================================
-   21. HARBOR DECORATIONS
+/* ========================================= 21. HARBOR DECORATIONS
 ========================================= */
 
-function drawDecorations() {
-    for (let i = 0; i < 3; i++) {
-        const x = 120 + i * 340;
-        const y = 370 + (i % 2) * 55;
+function drawDecorations() { for (let i = 0; i < 3; i++) { const x =
+120 + i * 340; const y = 370 + (i % 2) * 55;
 
         ctx.fillStyle = "#172a35";
 
@@ -2627,15 +2673,13 @@ function drawDecorations() {
         "rgba(255, 232, 181, 0.8)",
         "center"
     );
+
 }
 
+/* ========================================= 22. COMPLETE SCENE
+RENDERING ========================================= */
 
-/* =========================================
-   22. COMPLETE SCENE RENDERING
-========================================= */
-
-function render() {
-    ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+function render() { ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
     drawSky();
     drawHarbor();
@@ -2654,6 +2698,9 @@ function render() {
     // Commit 12: Mechanical brake.
     drawMechanicalBrake();
 
+    // Commit 14: Mechanical clutch and torque transmission.
+    drawMechanicalClutch();
+
     // Commit 11: Mechanical ratchet.
     drawMechanicalRatchet();
 
@@ -2664,16 +2711,14 @@ function render() {
     drawCargoBarges();
 
     drawDecorations();
+
 }
 
-
-/* =========================================
-   23. GAME HUD UPDATES
+/* ========================================= 23. GAME HUD UPDATES
 ========================================= */
 
-function updateHUD() {
-    $("score").textContent =
-        String(game.score).padStart(4, "0");
+function updateHUD() { $(“score”).textContent =
+String(game.score).padStart(4, “0”);
 
     $("timer").textContent =
         formatTime(game.elapsedTime);
@@ -2723,6 +2768,15 @@ function updateHUD() {
         powerStatus.textContent = getPowerSettings().name;
     }
 
+    // Commit 14: Clutch status (optional HUD element).
+    const clutchStatus = $("clutchStatus");
+
+    if (clutchStatus) {
+        clutchStatus.textContent = game.clutchEngaged
+            ? `ENGAGED ${Math.round(game.clutchEngagement * 100)}%`
+            : `RELEASED ${Math.round(game.clutchEngagement * 100)}%`;
+    }
+
     const engineStatus = $("engineStatus");
 
     if (engineStatus) {
@@ -2731,19 +2785,19 @@ function updateHUD() {
                 ? game.state.toUpperCase()
                 : game.brakeEngaged
                     ? "BRAKED"
+                    : !game.clutchEngaged && game.clutchEngagement < 0.05
+                    ? "CLUTCH OPEN"
                     : game.powerLevel === 0
                         ? "IDLE"
                         : "RUNNING";
     }
+
 }
 
-
-/* =========================================
-   24. START GAME
+/* ========================================= 24. START GAME
 ========================================= */
 
-function startGame() {
-    if (game.state !== "ready") return;
+function startGame() { if (game.state !== “ready”) return;
 
     game.state = "running";
     game.lastFrame = performance.now();
@@ -2759,15 +2813,13 @@ function startGame() {
     pauseBtn.textContent = "⏸ PAUSE";
 
     updateHUD();
+
 }
 
-
-/* =========================================
-   25. PAUSE GAME
+/* ========================================= 25. PAUSE GAME
 ========================================= */
 
-function pauseGame() {
-    if (game.state !== "running") return;
+function pauseGame() { if (game.state !== “running”) return;
 
     game.state = "paused";
 
@@ -2778,15 +2830,13 @@ function pauseGame() {
     pauseBtn.textContent = "▶ RESUME";
 
     updateHUD();
+
 }
 
-
-/* =========================================
-   26. RESUME GAME
+/* ========================================= 26. RESUME GAME
 ========================================= */
 
-function resumeGame() {
-    if (game.state !== "paused") return;
+function resumeGame() { if (game.state !== “paused”) return;
 
     game.state = "running";
     game.lastFrame = performance.now();
@@ -2798,28 +2848,25 @@ function resumeGame() {
     pauseBtn.textContent = "⏸ PAUSE";
 
     updateHUD();
+
 }
 
-
-/* =========================================
-   27. RESTART GAME
+/* ========================================= 27. RESTART GAME
 ========================================= */
 
-function restartGame() {
-    game.state = "ready";
-    game.score = 0;
-    game.elapsedTime = 0;
-    game.deltaTime = 0;
-    game.lastFrame = 0;
-    game.fps = 0;
-    game.frameCount = 0;
-    game.fpsTimer = 0;
+function restartGame() { game.state = “ready”; game.score = 0;
+game.elapsedTime = 0; game.deltaTime = 0; game.lastFrame = 0; game.fps =
+0; game.frameCount = 0; game.fpsTimer = 0;
 
     // Commit 12: Reset brake.
     game.brakeEngaged = false;
 
     // Commit 13: Reset power control.
     game.powerLevel = 2;
+
+    // Commit 14: Reset clutch to fully engaged.
+    game.clutchEngaged = true;
+    game.clutchEngagement = 1;
 
     harbor.waterOffset = 0;
     harbor.gearAngle = 0;
@@ -2862,15 +2909,13 @@ function restartGame() {
 
     updateHUD();
     render();
+
 }
 
-
-/* =========================================
-   28. SOUND SETTING
+/* ========================================= 28. SOUND SETTING
 ========================================= */
 
-function toggleSound() {
-    game.soundEnabled = !game.soundEnabled;
+function toggleSound() { game.soundEnabled = !game.soundEnabled;
 
     soundBtn.textContent = game.soundEnabled
         ? "♫ SOUND ON"
@@ -2880,15 +2925,13 @@ function toggleSound() {
         "aria-pressed",
         String(game.soundEnabled)
     );
+
 }
 
-
-/* =========================================
-   29. GAME UPDATE
+/* ========================================= 29. GAME UPDATE
 ========================================= */
 
-function update(deltaTime) {
-    if (game.state !== "running") return;
+function update(deltaTime) { if (game.state !== “running”) return;
 
     game.elapsedTime += deltaTime;
 
@@ -2899,7 +2942,10 @@ function update(deltaTime) {
     harbor.lightAngle +=
         0.55 * deltaTime;
 
-    // Commit 13: Power and brake affect the mechanical system.
+    // Commit 14: Smoothly move clutch plates before calculating torque.
+    updateMechanicalClutch(deltaTime);
+
+    // Power, brake and clutch jointly control mechanical torque.
     const mechanicalMultiplier = getMechanicalMultiplier();
 
     // Gear system responds to selected power.
@@ -2960,16 +3006,14 @@ function update(deltaTime) {
     }
 
     updateHUD();
+
 }
 
-
-/* =========================================
-   30. MAIN ANIMATION LOOP
+/* ========================================= 30. MAIN ANIMATION LOOP
 ========================================= */
 
-function gameLoop(timestamp) {
-    const currentTime =
-        timestamp || performance.now();
+function gameLoop(timestamp) { const currentTime = timestamp ||
+performance.now();
 
     let deltaTime = 0;
 
@@ -2996,45 +3040,32 @@ function gameLoop(timestamp) {
     render();
 
     requestAnimationFrame(gameLoop);
+
 }
 
-
-/* =========================================
-   31. EVENT LISTENERS
+/* ========================================= 31. EVENT LISTENERS
 ========================================= */
 
-startBtn.addEventListener("click", () => {
-    if (game.state === "ready") {
-        if (game.elapsedTime >= CONFIG.duration) {
-            restartGame();
-        }
+startBtn.addEventListener(“click”, () => { if (game.state === “ready”) {
+if (game.elapsedTime >= CONFIG.duration) { restartGame(); }
 
         startGame();
     }
+
 });
 
+pauseBtn.addEventListener(“click”, () => { if (game.state === “running”)
+{ pauseGame(); } else if (game.state === “paused”) { resumeGame(); } });
 
-pauseBtn.addEventListener("click", () => {
-    if (game.state === "running") {
-        pauseGame();
-    } else if (game.state === "paused") {
-        resumeGame();
-    }
-});
+resumeBtn.addEventListener(“click”, resumeGame);
+restartBtn.addEventListener(“click”, restartGame);
+soundBtn.addEventListener(“click”, toggleSound);
 
-
-resumeBtn.addEventListener("click", resumeGame);
-restartBtn.addEventListener("click", restartGame);
-soundBtn.addEventListener("click", toggleSound);
-
-
-/* =========================================
-   32. KEYBOARD CONTROLS
+/* ========================================= 32. KEYBOARD CONTROLS
 ========================================= */
 
-document.addEventListener("keydown", (event) => {
-    if (event.code === "Space") {
-        event.preventDefault();
+document.addEventListener(“keydown”, (event) => { if (event.code ===
+“Space”) { event.preventDefault();
 
         if (event.repeat) return;
 
@@ -3056,6 +3087,12 @@ document.addEventListener("keydown", (event) => {
         }
 
         startGame();
+    }
+
+    // Commit 14: Engage or release the mechanical clutch.
+    if (event.code === "KeyC") {
+        if (event.repeat) return;
+        toggleMechanicalClutch();
     }
 
     // Commit 12: Mechanical brake.
@@ -3086,16 +3123,13 @@ document.addEventListener("keydown", (event) => {
         event.preventDefault();
         decreasePower();
     }
+
 });
 
-
-/* =========================================
-   33. INITIALIZE GAME
+/* ========================================= 33. INITIALIZE GAME
 ========================================= */
 
-function initializeGame() {
-    updateHUD();
-    render();
+function initializeGame() { updateHUD(); render();
 
     requestAnimationFrame(gameLoop);
 
@@ -3109,13 +3143,14 @@ function initializeGame() {
     console.log("Mechanical Ratchet System Loaded");
     console.log("Advanced Mechanical Brake System Loaded");
     console.log("Advanced Mechanical Control System Loaded");
+    console.log("Mechanical Clutch & Torque Transmission Loaded");
+    console.log("Clutch Control: C");
     console.log("Power Levels:", CONFIG.powerLevels.length);
     console.log("Water Current System Loaded");
     console.log("Canvas:", GAME_WIDTH, "x", GAME_HEIGHT);
     console.log("Game State:", game.state);
     console.log("--------------------------------");
+
 }
 
-
-// Start the engine.
-initializeGame();
+// Start the engine. initializeGame();
