@@ -1,0 +1,279 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#101923">
+
+    <title>G1040 - Horology Capstan</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Rajdhani:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="game-container">
+
+        <!-- HEADER -->
+        <header class="game-header">
+
+            <div class="brand">
+                <div class="brand-icon">⚙</div>
+
+                <div class="brand-info">
+                    <h1>HOROLOGY CAPSTAN</h1>
+                    <p>G1040 • MECHANICAL HARBOR OPERATIONS</p>
+                </div>
+            </div>
+
+            <div class="header-status">
+                <span class="status-dot"></span>
+                <span>SYSTEM READY</span>
+            </div>
+
+        </header>
+
+
+        <!-- MAIN TITLE -->
+        <section class="mission-heading">
+
+            <div>
+                <p class="eyebrow">THE CLOCKWORK HARBOR</p>
+
+                <h2>Master the Mechanics</h2>
+
+                <p class="mission-description">
+                    Control the capstan, manage anchor chains
+                    and guide heavy barges through shifting currents.
+                </p>
+            </div>
+
+            <div class="mission-badge">
+                <span>MISSION</span>
+                <strong>01</strong>
+            </div>
+
+        </section>
+
+
+        <!-- GAME HUD -->
+        <section class="game-hud">
+
+            <div class="hud-card">
+                <span class="hud-label">SCORE</span>
+                <strong id="score">0000</strong>
+            </div>
+
+            <div class="hud-card">
+                <span class="hud-label">TIME</span>
+                <strong id="timer">02:30</strong>
+            </div>
+
+            <div class="hud-card">
+                <span class="hud-label">LEVEL</span>
+                <strong id="level">01</strong>
+            </div>
+
+            <div class="hud-card">
+                <span class="hud-label">BARGES</span>
+                <strong id="barges">00 / 03</strong>
+            </div>
+
+        </section>
+
+
+        <!-- GAME AREA -->
+        <main class="game-layout">
+
+            <section class="game-panel">
+
+                <div class="panel-header">
+
+                    <div>
+                        <h3>HARBOR CONTROL</h3>
+                        <p>MECHANICAL NAVIGATION SYSTEM</p>
+                    </div>
+
+                    <div class="live-indicator">
+                        <span></span>
+                        LIVE
+                    </div>
+
+                </div>
+
+
+                <!-- CANVAS -->
+                <div class="canvas-wrapper">
+
+                    <canvas id="gameCanvas"
+                        width="1000"
+                        height="560">
+
+                        Your browser does not support HTML5 Canvas.
+                    </canvas>
+
+                    <div class="canvas-overlay" id="startOverlay">
+
+                        <div class="overlay-content">
+
+                            <div class="overlay-icon">⚙</div>
+
+                            <h2>HOROLOGY CAPSTAN</h2>
+
+                            <p>
+                                The harbor awaits your command.
+                                Prepare the mechanical system.
+                            </p>
+
+                            <button id="startBtn">
+                                START MISSION
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                    <div class="canvas-overlay hidden" id="pauseOverlay">
+
+                        <div class="overlay-content">
+
+                            <h2>MISSION PAUSED</h2>
+
+                            <p>Mechanical operations are temporarily stopped.</p>
+
+                            <button id="resumeBtn">
+                                RESUME MISSION
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- GAME CONTROLS -->
+                <div class="game-controls">
+
+                    <button id="pauseBtn" class="control-btn">
+                        ⏸ PAUSE
+                    </button>
+
+                    <button id="restartBtn" class="control-btn">
+                        ↻ RESTART
+                    </button>
+
+                    <button id="soundBtn" class="control-btn">
+                        ♫ SOUND ON
+                    </button>
+
+                </div>
+
+            </section>
+
+
+            <!-- SIDE PANEL -->
+            <aside class="side-panel">
+
+                <div class="side-card">
+
+                    <h3>MISSION OBJECTIVE</h3>
+
+                    <div class="objective-icon">⚓</div>
+
+                    <p>
+                        Operate the capstan mechanism and safely
+                        transport all barges to their destination.
+                    </p>
+
+                    <div class="objective-progress">
+
+                        <div class="progress-heading">
+                            <span>PROGRESS</span>
+                            <strong id="progressText">0%</strong>
+                        </div>
+
+                        <div class="progress-track">
+                            <div id="progressBar"></div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="side-card">
+
+                    <h3>MECHANICAL STATUS</h3>
+
+                    <div class="status-row">
+                        <span>Capstan</span>
+                        <strong id="capstanStatus">IDLE</strong>
+                    </div>
+
+                    <div class="status-row">
+                        <span>Anchor Chain</span>
+                        <strong id="chainStatus">READY</strong>
+                    </div>
+
+                    <div class="status-row">
+                        <span>Current Flow</span>
+                        <strong id="currentStatus">STABLE</strong>
+                    </div>
+
+                    <div class="status-row">
+                        <span>Spring System</span>
+                        <strong id="springStatus">NORMAL</strong>
+                    </div>
+
+                </div>
+
+
+                <div class="side-card instructions">
+
+                    <h3>HOW TO PLAY</h3>
+
+                    <ul>
+                        <li>Control the capstan mechanism.</li>
+                        <li>Manage the anchor chains.</li>
+                        <li>Watch the changing currents.</li>
+                        <li>Transport barges safely.</li>
+                        <li>Avoid mechanical failures.</li>
+                    </ul>
+
+                </div>
+
+            </aside>
+
+        </main>
+
+
+        <!-- FOOTER -->
+        <footer class="game-footer">
+
+            <div>
+                <span class="footer-symbol">⚙</span>
+                HOROLOGY CAPSTAN
+            </div>
+
+            <p>G1040 • CLOCKWORK HARBOR PROJECT</p>
+
+            <span>VERSION 1.0</span>
+
+        </footer>
+
+    </div>
+
+    <script src="script.js"></script>
+
+</body>
+</html>
