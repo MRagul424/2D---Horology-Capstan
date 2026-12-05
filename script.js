@@ -1,7 +1,7 @@
 
 /* =========================================
    G1040 - HOROLOGY CAPSTAN
-   COMMIT 12 - ADVANCED MECHANICAL BRAKE
+   COMMIT 13 - ADVANCED MECHANICAL CONTROLS
 ========================================= */
 
 
@@ -12,7 +12,16 @@
 const $ = (id) => document.getElementById(id);
 
 const canvas = $("gameCanvas");
+
+if (!canvas) {
+    throw new Error("Canvas element #gameCanvas was not found.");
+}
+
 const ctx = canvas.getContext("2d");
+
+if (!ctx) {
+    throw new Error("Unable to initialize the Canvas 2D context.");
+}
 
 const startOverlay = $("startOverlay");
 const pauseOverlay = $("pauseOverlay");
@@ -53,8 +62,11 @@ const game = {
     fpsTimer: 0,
     soundEnabled: true,
 
-    // Commit 12: Mechanical brake state
-    brakeEngaged: false
+    // Commit 12: Mechanical brake.
+    brakeEngaged: false,
+
+    // Commit 13: Mechanical power control.
+    powerLevel: 2
 };
 
 
@@ -65,33 +77,45 @@ const game = {
 const CONFIG = {
     duration: 150,
     targetBarges: 3,
+
     backgroundColor: "#142b3a",
     waterColor: "#24516a",
     goldColor: "#d6a84f",
+
     waveSpeed: 12,
     gearSpeed: 0.25,
     capstanSpeed: 0.85,
 
-    // Commit 09: Anchor chain settings
+    // Commit 09: Anchor chain.
     chainSpeed: 32,
     chainLinkSpacing: 13,
     chainLinkSize: 5,
 
-    // Commit 10: Barge movement settings
+    // Commit 10: Cargo barges.
     bargeBobStrength: 3.2,
     bargeCurrentSpeed: 0.22,
     bargeWakeOpacity: 0.12,
 
-    // Commit 11: Mechanical ratchet settings
+    // Commit 11: Mechanical ratchet.
     ratchetSpeed: 0.55,
     ratchetTeeth: 16,
     ratchetRadius: 25,
     ratchetLockSpeed: 3.5,
 
-    // Commit 12: Mechanical brake settings
+    // Commit 12: Mechanical brake.
     brakeSlowFactor: 0.08,
     brakeLeverSpeed: 5,
-    brakeShoePressure: 1
+    brakeShoePressure: 1,
+
+    // Commit 13: Mechanical power control.
+    powerLevels: [
+        { name: "STOP", multiplier: 0 },
+        { name: "LOW", multiplier: 0.35 },
+        { name: "MEDIUM", multiplier: 0.70 },
+        { name: "HIGH", multiplier: 1.25 }
+    ],
+
+    controlLeverSpeed: 6
 };
 
 
@@ -106,24 +130,27 @@ const harbor = {
     capstanAngle: 0,
     gearTrainAngle: 0,
 
-    // Commit 09: Anchor chain animation
+    // Commit 09: Anchor chain.
     chainOffset: 0,
     chainSway: 0,
 
-    // Commit 10: Water current
+    // Commit 10: Water current.
     currentOffset: 0,
 
-    // Commit 11: Ratchet animation
+    // Commit 11: Ratchet.
     ratchetAngle: 0,
     pawlAngle: 0,
     ratchetLock: 1,
     ratchetDirection: 1,
     ratchetPulse: 0,
 
-    // Commit 12: Brake animation
+    // Commit 12: Brake.
     brakeLeverAngle: 0,
     brakePressure: 0,
     brakePulse: 0,
+
+    // Commit 13: Throttle lever.
+    controlLeverAngle: 0,
 
     waveSpeed: 12,
     gearSpeed: 0.25
@@ -209,6 +236,7 @@ function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
 }
 
+
 function formatTime(seconds) {
     const remaining = Math.max(
         0,
@@ -221,18 +249,81 @@ function formatTime(seconds) {
     return `${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
+
 function drawText(text, x, y, size, color, align = "left") {
     ctx.save();
+
     ctx.font = `600 ${size}px Rajdhani, sans-serif`;
     ctx.fillStyle = color;
     ctx.textAlign = align;
+
     ctx.fillText(text, x, y);
+
     ctx.restore();
 }
 
 
 /* =========================================
-   8. SKY RENDERING
+   8. COMMIT 13 - POWER CONTROL HELPERS
+========================================= */
+
+function getPowerSettings() {
+    return CONFIG.powerLevels[
+        clamp(game.powerLevel, 0, CONFIG.powerLevels.length - 1)
+    ];
+}
+
+
+function setPowerLevel(level) {
+    if (
+        game.state !== "running" &&
+        game.state !== "paused"
+    ) {
+        return;
+    }
+
+    const previousLevel = game.powerLevel;
+
+    game.powerLevel = clamp(
+        level,
+        0,
+        CONFIG.powerLevels.length - 1
+    );
+
+    if (previousLevel !== game.powerLevel) {
+        console.log(
+            "Mechanical power:",
+            getPowerSettings().name
+        );
+    }
+
+    updateHUD();
+}
+
+
+function increasePower() {
+    setPowerLevel(game.powerLevel + 1);
+}
+
+
+function decreasePower() {
+    setPowerLevel(game.powerLevel - 1);
+}
+
+
+function getMechanicalMultiplier() {
+    const powerMultiplier = getPowerSettings().multiplier;
+
+    const brakeMultiplier = game.brakeEngaged
+        ? CONFIG.brakeSlowFactor
+        : 1;
+
+    return powerMultiplier * brakeMultiplier;
+}
+
+
+/* =========================================
+   9. SKY RENDERING
 ========================================= */
 
 function drawSky() {
@@ -271,7 +362,7 @@ function drawSky() {
 
 
 /* =========================================
-   9. DISTANT HARBOR
+   10. DISTANT HARBOR
 ========================================= */
 
 function drawHarbor() {
@@ -281,6 +372,7 @@ function drawHarbor() {
     hillGradient.addColorStop(1, "#263b43");
 
     ctx.fillStyle = hillGradient;
+
     ctx.beginPath();
     ctx.moveTo(0, 250);
     ctx.quadraticCurveTo(150, 205, 285, 245);
@@ -372,6 +464,7 @@ function drawHarbor() {
     ctx.lineTo(0, 5);
     ctx.closePath();
     ctx.fill();
+
     ctx.restore();
 
     ctx.fillStyle = "#d7c6a1";
@@ -419,7 +512,7 @@ function drawHarbor() {
 
 
 /* =========================================
-   10. WATER RENDERING
+   11. WATER RENDERING
 ========================================= */
 
 function drawWater() {
@@ -468,7 +561,6 @@ function drawWater() {
 
         for (let x = -150 + offset; x < GAME_WIDTH + 150; x += 150) {
             ctx.beginPath();
-
             ctx.moveTo(x, y);
 
             ctx.quadraticCurveTo(
@@ -501,7 +593,7 @@ function drawWater() {
 
 
 /* =========================================
-   11. DOCK RENDERING
+   12. DOCK RENDERING
 ========================================= */
 
 function drawDock() {
@@ -585,7 +677,7 @@ function drawDock() {
 
 
 /* =========================================
-   12. COMMIT 09 - ANCHOR CHAIN SYSTEM
+   13. COMMIT 09 - ANCHOR CHAIN SYSTEM
 ========================================= */
 
 function getBezierPoint(t, p0, p1, p2, p3) {
@@ -619,12 +711,10 @@ function createChainPath(p0, p1, p2, p3) {
     let totalLength = 0;
 
     for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        const point = getBezierPoint(t, p0, p1, p2, p3);
+        const point = getBezierPoint(i / steps, p0, p1, p2, p3);
 
         if (i > 0) {
             const previous = points[i - 1];
-
             const dx = point.x - previous.x;
             const dy = point.y - previous.y;
 
@@ -638,16 +728,12 @@ function createChainPath(p0, p1, p2, p3) {
         });
     }
 
-    return {
-        points,
-        length: totalLength
-    };
+    return { points, length: totalLength };
 }
 
 
 function getChainPosition(path, distance) {
     const points = path.points;
-
     const target = clamp(distance, 0, path.length);
 
     for (let i = 1; i < points.length; i++) {
@@ -662,20 +748,15 @@ function getChainPosition(path, distance) {
                 ? (target - previous.distance) / segmentLength
                 : 0;
 
-            const x =
-                previous.x +
-                (current.x - previous.x) * ratio;
+            return {
+                x: previous.x + (current.x - previous.x) * ratio,
+                y: previous.y + (current.y - previous.y) * ratio,
 
-            const y =
-                previous.y +
-                (current.y - previous.y) * ratio;
-
-            const angle = Math.atan2(
-                current.y - previous.y,
-                current.x - previous.x
-            );
-
-            return { x, y, angle };
+                angle: Math.atan2(
+                    current.y - previous.y,
+                    current.x - previous.x
+                )
+            };
         }
     }
 
@@ -697,10 +778,7 @@ function drawChainLink(x, y, angle, alternate = false) {
     ctx.save();
 
     ctx.translate(x, y);
-
-    ctx.rotate(
-        angle + (alternate ? Math.PI / 2 : 0)
-    );
+    ctx.rotate(angle + (alternate ? Math.PI / 2 : 0));
 
     ctx.strokeStyle = "rgba(8, 16, 21, 0.8)";
     ctx.lineWidth = 5;
@@ -709,9 +787,7 @@ function drawChainLink(x, y, angle, alternate = false) {
     ctx.ellipse(1, 2, 5.5, 2.7, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    const linkGradient = ctx.createLinearGradient(
-        -6, -3, 6, 3
-    );
+    const linkGradient = ctx.createLinearGradient(-6, -3, 6, 3);
 
     linkGradient.addColorStop(0, "#4d5b5d");
     linkGradient.addColorStop(0.35, "#e0d0a5");
@@ -722,28 +798,14 @@ function drawChainLink(x, y, angle, alternate = false) {
     ctx.lineWidth = 3.5;
 
     ctx.beginPath();
-    ctx.ellipse(
-        0,
-        0,
-        CONFIG.chainLinkSize,
-        2.4,
-        0,
-        0,
-        Math.PI * 2
-    );
+    ctx.ellipse(0, 0, CONFIG.chainLinkSize, 2.4, 0, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.strokeStyle = "rgba(255, 235, 180, 0.8)";
     ctx.lineWidth = 1;
 
     ctx.beginPath();
-    ctx.arc(
-        -1,
-        -0.5,
-        3.2,
-        Math.PI * 1.05,
-        Math.PI * 1.8
-    );
+    ctx.arc(-1, -0.5, 3.2, Math.PI * 1.05, Math.PI * 1.8);
     ctx.stroke();
 
     ctx.restore();
@@ -794,9 +856,7 @@ function drawAnchorChain(p0, p1, p2, p3, phase = 0) {
     ctx.restore();
 
     const spacing = CONFIG.chainLinkSpacing;
-
-    const offset =
-        (harbor.chainOffset + phase) % spacing;
+    const offset = (harbor.chainOffset + phase) % spacing;
 
     let linkIndex = 0;
 
@@ -830,9 +890,7 @@ function drawAnchorFitting(x, y, angle) {
     ctx.ellipse(3, 5, 18, 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const metal = ctx.createLinearGradient(
-        -12, 0, 12, 0
-    );
+    const metal = ctx.createLinearGradient(-12, 0, 12, 0);
 
     metal.addColorStop(0, "#3b494d");
     metal.addColorStop(0.5, "#d3c49a");
@@ -973,7 +1031,7 @@ function drawChainConnection() {
 
 
 /* =========================================
-   13. MECHANICAL CAPSTAN SYSTEM
+   14. MECHANICAL CAPSTAN SYSTEM
 ========================================= */
 
 function drawCapstanBolt(x, y, radius = 3) {
@@ -1301,7 +1359,7 @@ function drawMechanicalCapstan() {
 
 
 /* =========================================
-   14. COMMIT 11 - MECHANICAL RATCHET
+   15. COMMIT 11 - MECHANICAL RATCHET
 ========================================= */
 
 function drawRatchetTeeth(radius, teeth) {
@@ -1309,19 +1367,16 @@ function drawRatchetTeeth(radius, teeth) {
 
     for (let i = 0; i < teeth; i++) {
         ctx.save();
-
         ctx.rotate(i * toothAngle);
 
         const outerRadius = radius + 7;
         const innerRadius = radius - 3;
 
         ctx.beginPath();
-
         ctx.moveTo(-4, -innerRadius);
         ctx.lineTo(-5, -outerRadius);
         ctx.lineTo(5, -outerRadius);
         ctx.lineTo(4, -innerRadius);
-
         ctx.closePath();
 
         const toothGradient = ctx.createLinearGradient(
@@ -1352,15 +1407,11 @@ function drawRatchetWheel(x, y, radius) {
     ctx.rotate(harbor.ratchetAngle);
 
     ctx.fillStyle = "rgba(5, 12, 17, 0.35)";
-
     ctx.beginPath();
     ctx.arc(3, 4, radius + 9, 0, Math.PI * 2);
     ctx.fill();
 
-    drawRatchetTeeth(
-        radius,
-        CONFIG.ratchetTeeth
-    );
+    drawRatchetTeeth(radius, CONFIG.ratchetTeeth);
 
     const wheelGradient = ctx.createRadialGradient(
         -radius * 0.3,
@@ -1377,7 +1428,6 @@ function drawRatchetWheel(x, y, radius) {
     wheelGradient.addColorStop(1, "#42332a");
 
     ctx.fillStyle = wheelGradient;
-
     ctx.beginPath();
     ctx.arc(0, 0, radius - 3, 0, Math.PI * 2);
     ctx.fill();
@@ -1400,7 +1450,6 @@ function drawRatchetWheel(x, y, radius) {
         const angle = (Math.PI * 2 / 6) * i;
 
         ctx.beginPath();
-
         ctx.moveTo(
             Math.cos(angle) * radius * 0.22,
             Math.sin(angle) * radius * 0.22
@@ -1424,7 +1473,6 @@ function drawRatchetWheel(x, y, radius) {
     hubGradient.addColorStop(1, "#493629");
 
     ctx.fillStyle = hubGradient;
-
     ctx.beginPath();
     ctx.arc(0, 0, radius * 0.3, 0, Math.PI * 2);
     ctx.fill();
@@ -1434,7 +1482,6 @@ function drawRatchetWheel(x, y, radius) {
     ctx.stroke();
 
     ctx.fillStyle = "#26343a";
-
     ctx.beginPath();
     ctx.arc(0, 0, 4, 0, Math.PI * 2);
     ctx.fill();
@@ -1457,9 +1504,7 @@ function drawRatchetPawl(x, y) {
     ctx.lineTo(-28, 27);
     ctx.stroke();
 
-    const armGradient = ctx.createLinearGradient(
-        0, 0, -28, 27
-    );
+    const armGradient = ctx.createLinearGradient(0, 0, -28, 27);
 
     armGradient.addColorStop(0, "#e7ca89");
     armGradient.addColorStop(0.5, "#a47a43");
@@ -1482,7 +1527,6 @@ function drawRatchetPawl(x, y) {
     ctx.stroke();
 
     ctx.fillStyle = "#e0bc78";
-
     ctx.beginPath();
     ctx.arc(-28, 27, 5, 0, Math.PI * 2);
     ctx.fill();
@@ -1492,7 +1536,6 @@ function drawRatchetPawl(x, y) {
     ctx.stroke();
 
     ctx.fillStyle = "#374449";
-
     ctx.beginPath();
     ctx.arc(0, 0, 9, 0, Math.PI * 2);
     ctx.fill();
@@ -1502,7 +1545,6 @@ function drawRatchetPawl(x, y) {
     ctx.stroke();
 
     ctx.fillStyle = "#d9b875";
-
     ctx.beginPath();
     ctx.arc(0, 0, 3, 0, Math.PI * 2);
     ctx.fill();
@@ -1515,21 +1557,17 @@ function drawRatchetMount() {
     ctx.save();
 
     ctx.fillStyle = "rgba(8, 15, 20, 0.3)";
-
     ctx.beginPath();
     ctx.ellipse(565, 176, 43, 8, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const mountGradient = ctx.createLinearGradient(
-        0, 165, 0, 185
-    );
+    const mountGradient = ctx.createLinearGradient(0, 165, 0, 185);
 
     mountGradient.addColorStop(0, "#d4b477");
     mountGradient.addColorStop(0.5, "#765536");
     mountGradient.addColorStop(1, "#382c25");
 
     ctx.fillStyle = mountGradient;
-
     ctx.beginPath();
     ctx.roundRect(529, 164, 73, 18, 4);
     ctx.fill();
@@ -1554,19 +1592,12 @@ function drawMechanicalRatchet() {
 
     drawRatchetMount();
 
-    drawRatchetWheel(
-        x,
-        y,
-        CONFIG.ratchetRadius
-    );
-
+    drawRatchetWheel(x, y, CONFIG.ratchetRadius);
     drawRatchetPawl(592, 111);
 
     const lockGlow = harbor.ratchetLock > 0.5;
 
-    ctx.fillStyle = lockGlow
-        ? "#79c98a"
-        : "#d5a34e";
+    ctx.fillStyle = lockGlow ? "#79c98a" : "#d5a34e";
 
     ctx.beginPath();
     ctx.arc(600, 145, 3, 0, Math.PI * 2);
@@ -1577,7 +1608,6 @@ function drawMechanicalRatchet() {
 
     ctx.font = "700 8px Rajdhani, sans-serif";
     ctx.textAlign = "center";
-
     ctx.fillStyle = "#e8c989";
 
     ctx.fillText(
@@ -1591,32 +1621,25 @@ function drawMechanicalRatchet() {
 
 
 function updateRatchet(deltaTime) {
-    const brakeMultiplier = game.brakeEngaged
-        ? CONFIG.brakeSlowFactor
-        : 1;
+    const mechanicalMultiplier = getMechanicalMultiplier();
 
     harbor.ratchetAngle +=
         CONFIG.ratchetSpeed *
-        brakeMultiplier *
+        mechanicalMultiplier *
         deltaTime *
         harbor.ratchetDirection;
 
     harbor.ratchetPulse +=
         CONFIG.ratchetLockSpeed * deltaTime;
 
-    const toothCycle =
-        Math.sin(harbor.ratchetPulse * 2.5);
-
-    const engagement =
-        harbor.ratchetLock > 0.5 ? 1 : 0;
+    const toothCycle = Math.sin(harbor.ratchetPulse * 2.5);
+    const engagement = harbor.ratchetLock > 0.5 ? 1 : 0;
 
     harbor.pawlAngle =
         -0.12 +
         toothCycle * 0.035 * engagement;
 
-    if (harbor.ratchetAngle > Math.PI * 2) {
-        harbor.ratchetAngle %= Math.PI * 2;
-    }
+    harbor.ratchetAngle %= Math.PI * 2;
 
     if (harbor.ratchetAngle < 0) {
         harbor.ratchetAngle += Math.PI * 2;
@@ -1625,19 +1648,16 @@ function updateRatchet(deltaTime) {
 
 
 /* =========================================
-   15. COMMIT 12 - ADVANCED MECHANICAL BRAKE
+   16. COMMIT 12 - ADVANCED MECHANICAL BRAKE
 ========================================= */
 
-// Draw brake mounting assembly.
 function drawBrakeMount() {
     ctx.save();
 
     ctx.fillStyle = "rgba(5, 12, 17, 0.3)";
     ctx.fillRect(535, 226, 58, 30);
 
-    const mountGradient = ctx.createLinearGradient(
-        0, 226, 0, 255
-    );
+    const mountGradient = ctx.createLinearGradient(0, 226, 0, 255);
 
     mountGradient.addColorStop(0, "#d4b477");
     mountGradient.addColorStop(0.5, "#795735");
@@ -1658,7 +1678,6 @@ function drawBrakeMount() {
 }
 
 
-// Draw brake shoe and friction pad.
 function drawBrakeShoe() {
     ctx.save();
 
@@ -1673,30 +1692,15 @@ function drawBrakeShoe() {
     ctx.lineWidth = 2;
     ctx.strokeRect(-5, -13, 13, 28);
 
-    ctx.fillStyle = game.brakeEngaged
-        ? "#c36b42"
-        : "#7c6348";
+    ctx.fillStyle = game.brakeEngaged ? "#c36b42" : "#7c6348";
 
-    ctx.fillRect(
-        -9,
-        -10 - pressure * 2,
-        8,
-        22
-    );
+    ctx.fillRect(-9, -10 - pressure * 2, 8, 22);
 
     ctx.strokeStyle = "#e4c28a";
     ctx.lineWidth = 1.5;
+    ctx.strokeRect(-9, -10 - pressure * 2, 8, 22);
 
-    ctx.strokeRect(
-        -9,
-        -10 - pressure * 2,
-        8,
-        22
-    );
-
-    ctx.fillStyle = game.brakeEngaged
-        ? "#e3a05c"
-        : "#8c9a91";
+    ctx.fillStyle = game.brakeEngaged ? "#e3a05c" : "#8c9a91";
 
     ctx.beginPath();
     ctx.arc(0, 0, 3, 0, Math.PI * 2);
@@ -1706,7 +1710,6 @@ function drawBrakeShoe() {
 }
 
 
-// Draw animated brake lever.
 function drawBrakeLever() {
     ctx.save();
 
@@ -1724,9 +1727,7 @@ function drawBrakeLever() {
     ctx.lineTo(0, -43);
     ctx.stroke();
 
-    const leverGradient = ctx.createLinearGradient(
-        -5, 0, 5, -43
-    );
+    const leverGradient = ctx.createLinearGradient(-5, 0, 5, -43);
 
     leverGradient.addColorStop(0, "#59432d");
     leverGradient.addColorStop(0.5, "#d9b875");
@@ -1741,7 +1742,6 @@ function drawBrakeLever() {
     ctx.stroke();
 
     ctx.fillStyle = "#49352a";
-
     ctx.beginPath();
     ctx.roundRect(-6, -52, 12, 15, 4);
     ctx.fill();
@@ -1751,7 +1751,6 @@ function drawBrakeLever() {
     ctx.stroke();
 
     ctx.fillStyle = "#394448";
-
     ctx.beginPath();
     ctx.arc(0, 0, 9, 0, Math.PI * 2);
     ctx.fill();
@@ -1761,7 +1760,6 @@ function drawBrakeLever() {
     ctx.stroke();
 
     ctx.fillStyle = "#e2c17c";
-
     ctx.beginPath();
     ctx.arc(0, 0, 3, 0, Math.PI * 2);
     ctx.fill();
@@ -1770,7 +1768,6 @@ function drawBrakeLever() {
 }
 
 
-// Draw complete brake assembly and status.
 function drawMechanicalBrake() {
     ctx.save();
 
@@ -1802,7 +1799,6 @@ function drawMechanicalBrake() {
 }
 
 
-// Animate lever and brake shoe.
 function updateMechanicalBrake(deltaTime) {
     const targetAngle = game.brakeEngaged ? -0.65 : 0;
 
@@ -1823,7 +1819,6 @@ function updateMechanicalBrake(deltaTime) {
 
     harbor.brakePulse += deltaTime;
 
-    // Keep pressure within its configured range.
     harbor.brakePressure = clamp(
         harbor.brakePressure,
         0,
@@ -1832,7 +1827,6 @@ function updateMechanicalBrake(deltaTime) {
 }
 
 
-// Toggle mechanical brake.
 function toggleMechanicalBrake() {
     if (
         game.state !== "running" &&
@@ -1854,7 +1848,158 @@ function toggleMechanicalBrake() {
 
 
 /* =========================================
-   16. CARGO BARGE RENDERING
+   17. COMMIT 13 - MECHANICAL CONTROL PANEL
+========================================= */
+
+function drawMechanicalControlPanel() {
+    ctx.save();
+
+    const x = 20;
+    const y = 20;
+    const width = 190;
+    const height = 125;
+
+    ctx.fillStyle = "rgba(5, 12, 17, 0.45)";
+    ctx.fillRect(x + 4, y + 5, width, height);
+
+    const panelGradient = ctx.createLinearGradient(
+        x, y, x, y + height
+    );
+
+    panelGradient.addColorStop(0, "#46545a");
+    panelGradient.addColorStop(0.5, "#29383e");
+    panelGradient.addColorStop(1, "#17262e");
+
+    ctx.fillStyle = panelGradient;
+    ctx.fillRect(x, y, width, height);
+
+    ctx.strokeStyle = "#c9a568";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, width, height);
+
+    ctx.fillStyle = "#e8c989";
+    ctx.font = "700 12px Rajdhani, sans-serif";
+    ctx.textAlign = "left";
+
+    ctx.fillText(
+        "MECHANICAL CONTROL",
+        x + 10,
+        y + 17
+    );
+
+    ctx.strokeStyle = "rgba(218, 188, 127, 0.5)";
+    ctx.lineWidth = 1;
+
+    ctx.beginPath();
+    ctx.moveTo(x + 10, y + 24);
+    ctx.lineTo(x + width - 10, y + 24);
+    ctx.stroke();
+
+    const power = getPowerSettings();
+
+    ctx.fillStyle = "#d9bd82";
+    ctx.font = "700 10px Rajdhani, sans-serif";
+
+    ctx.fillText("ENGINE POWER", x + 12, y + 43);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 15px Rajdhani, sans-serif";
+
+    ctx.fillText(power.name, x + 12, y + 62);
+
+    // Power indicator bars.
+    for (let i = 0; i < CONFIG.powerLevels.length; i++) {
+        const barX = x + 12 + i * 28;
+        const active = i <= game.powerLevel;
+
+        ctx.fillStyle = active ? "#d8ad5d" : "#34434a";
+        ctx.fillRect(barX, y + 75, 21, 7);
+
+        ctx.strokeStyle = "#9d8257";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(barX, y + 75, 21, 7);
+    }
+
+    // Throttle housing.
+    ctx.fillStyle = "#111e25";
+    ctx.fillRect(x + 137, y + 38, 38, 76);
+
+    ctx.strokeStyle = "#c5a36b";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 137, y + 38, 38, 76);
+
+    const leverPositions = [
+        y + 101,
+        y + 83,
+        y + 65,
+        y + 47
+    ];
+
+    ctx.strokeStyle = "#b8a27b";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(x + 156, y + 43);
+    ctx.lineTo(x + 156, y + 108);
+    ctx.stroke();
+
+    const leverY = leverPositions[game.powerLevel];
+
+    ctx.save();
+
+    ctx.translate(x + 156, leverY);
+    ctx.rotate(harbor.controlLeverAngle);
+
+    ctx.strokeStyle = "#f1d08c";
+    ctx.lineWidth = 5;
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-12, -10);
+    ctx.stroke();
+
+    ctx.fillStyle = "#d5a85e";
+    ctx.beginPath();
+    ctx.arc(-12, -10, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#fff0c4";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.restore();
+
+    ctx.fillStyle = game.brakeEngaged
+        ? "#e28b61"
+        : "#82c995";
+
+    ctx.font = "700 10px Rajdhani, sans-serif";
+
+    ctx.fillText(
+        game.brakeEngaged ? "BRAKE ACTIVE" : "BRAKE RELEASED",
+        x + 12,
+        y + 105
+    );
+
+    ctx.restore();
+}
+
+
+function updateMechanicalControls(deltaTime) {
+    const targetAngle = -0.35 + game.powerLevel * 0.23;
+
+    const smoothing = Math.min(
+        1,
+        CONFIG.controlLeverSpeed * deltaTime
+    );
+
+    harbor.controlLeverAngle +=
+        (targetAngle - harbor.controlLeverAngle) * smoothing;
+}
+
+
+/* =========================================
+   18. CARGO BARGE RENDERING
 ========================================= */
 
 function drawBargeReflection(barge, x, y) {
@@ -1869,6 +2014,7 @@ function drawBargeReflection(barge, x, y) {
     reflectionGradient.addColorStop(1, "rgba(15, 35, 48, 0)");
 
     ctx.fillStyle = reflectionGradient;
+
     ctx.beginPath();
     ctx.moveTo(x + 10, y + 5);
     ctx.lineTo(x + barge.width - 10, y + 5);
@@ -1966,8 +2112,7 @@ function drawBargeWake(barge, x, y, movement) {
             ? x + barge.width - 8
             : x + 8;
 
-        const endX =
-            startX + direction * (22 + i * 7);
+        const endX = startX + direction * (22 + i * 7);
 
         ctx.beginPath();
 
@@ -2022,11 +2167,7 @@ function getBargeMovement(barge) {
             barge.movePhase
         ) * barge.moveRange * barge.moveSpeed;
 
-    return {
-        x,
-        y,
-        movement
-    };
+    return { x, y, movement };
 }
 
 
@@ -2041,7 +2182,6 @@ function drawCargoBarge(barge) {
     ctx.fillStyle = "rgba(8, 20, 29, 0.28)";
 
     ctx.beginPath();
-
     ctx.ellipse(
         x + barge.width * 0.5,
         y + barge.height + 5,
@@ -2051,7 +2191,6 @@ function drawCargoBarge(barge) {
         0,
         Math.PI * 2
     );
-
     ctx.fill();
 
     drawBargeReflection(barge, x, y);
@@ -2077,12 +2216,10 @@ function drawCargoBarge(barge) {
     ctx.fillStyle = hullGradient;
 
     ctx.beginPath();
-
     ctx.moveTo(x + 4, y);
     ctx.lineTo(x + barge.width - 4, y);
     ctx.lineTo(x + barge.width - 22, y + barge.height);
     ctx.lineTo(x + 22, y + barge.height);
-
     ctx.closePath();
     ctx.fill();
 
@@ -2098,8 +2235,7 @@ function drawCargoBarge(barge) {
     ctx.lineWidth = 1.5;
 
     for (let i = 1; i <= 4; i++) {
-        const px =
-            x + 20 + i * ((barge.width - 40) / 5);
+        const px = x + 20 + i * ((barge.width - 40) / 5);
 
         ctx.beginPath();
         ctx.moveTo(px, y + 8);
@@ -2108,13 +2244,7 @@ function drawCargoBarge(barge) {
     }
 
     ctx.fillStyle = "#b18a58";
-
-    ctx.fillRect(
-        x + 13,
-        y - 5,
-        barge.width - 26,
-        8
-    );
+    ctx.fillRect(x + 13, y - 5, barge.width - 26, 8);
 
     ctx.strokeStyle = "rgba(53, 39, 27, 0.65)";
     ctx.lineWidth = 1;
@@ -2158,7 +2288,6 @@ function drawCargoBarge(barge) {
     });
 
     ctx.fillStyle = "rgba(20, 29, 34, 0.82)";
-
     ctx.fillRect(
         x + barge.width * 0.5 - 34,
         y + barge.height - 20,
@@ -2180,11 +2309,7 @@ function drawCargoBarge(barge) {
     ctx.lineWidth = 1.5;
 
     ctx.beginPath();
-
-    ctx.moveTo(
-        x + 25,
-        y + barge.height + 2
-    );
+    ctx.moveTo(x + 25, y + barge.height + 2);
 
     ctx.quadraticCurveTo(
         x + barge.width * 0.5,
@@ -2210,7 +2335,7 @@ function drawCargoBarges() {
 
 
 /* =========================================
-   17. DECORATIVE GEAR
+   19. DECORATIVE GEAR
 ========================================= */
 
 function drawGear(x, y, radius, angle) {
@@ -2236,6 +2361,7 @@ function drawGear(x, y, radius, angle) {
 
     ctx.strokeStyle = "#d6a84f";
     ctx.lineWidth = radius * 0.15;
+
     ctx.beginPath();
     ctx.arc(0, 0, radius * 0.85, 0, Math.PI * 2);
     ctx.stroke();
@@ -2259,7 +2385,7 @@ function drawGear(x, y, radius, angle) {
 
 
 /* =========================================
-   18. ADVANCED GEAR SYSTEM
+   20. ADVANCED GEAR SYSTEM
 ========================================= */
 
 function drawPrecisionGear(x, y, radius, teeth, angle, color) {
@@ -2454,7 +2580,7 @@ function drawGearTrain() {
 
 
 /* =========================================
-   19. HARBOR DECORATIONS
+   21. HARBOR DECORATIONS
 ========================================= */
 
 function drawDecorations() {
@@ -2463,6 +2589,7 @@ function drawDecorations() {
         const y = 370 + (i % 2) * 55;
 
         ctx.fillStyle = "#172a35";
+
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.lineTo(x + 100, y);
@@ -2480,6 +2607,7 @@ function drawDecorations() {
         ctx.stroke();
 
         ctx.fillStyle = "#d9c7a1";
+
         ctx.beginPath();
         ctx.moveTo(x + 48, y - 47);
         ctx.lineTo(x + 82, y - 12);
@@ -2503,7 +2631,7 @@ function drawDecorations() {
 
 
 /* =========================================
-   20. COMPLETE SCENE RENDERING
+   22. COMPLETE SCENE RENDERING
 ========================================= */
 
 function render() {
@@ -2514,13 +2642,16 @@ function render() {
     drawWater();
     drawDock();
 
-    // Commit 09: Animated anchor chains.
+    // Commit 13: Mechanical control panel.
+    drawMechanicalControlPanel();
+
+    // Commit 09: Anchor chains.
     drawAnchorChains();
 
     // Mechanical capstan.
     drawMechanicalCapstan();
 
-    // Commit 12: Advanced mechanical brake.
+    // Commit 12: Mechanical brake.
     drawMechanicalBrake();
 
     // Commit 11: Mechanical ratchet.
@@ -2529,7 +2660,7 @@ function render() {
     // Advanced gear system.
     drawGearTrain();
 
-    // Commit 10: Moving cargo barges.
+    // Commit 10: Cargo barges.
     drawCargoBarges();
 
     drawDecorations();
@@ -2537,7 +2668,7 @@ function render() {
 
 
 /* =========================================
-   21. GAME HUD UPDATES
+   23. GAME HUD UPDATES
 ========================================= */
 
 function updateHUD() {
@@ -2584,11 +2715,31 @@ function updateHUD() {
         brakeStatus.textContent =
             game.brakeEngaged ? "ENGAGED" : "RELEASED";
     }
+
+    // Commit 13: Power status.
+    const powerStatus = $("powerStatus");
+
+    if (powerStatus) {
+        powerStatus.textContent = getPowerSettings().name;
+    }
+
+    const engineStatus = $("engineStatus");
+
+    if (engineStatus) {
+        engineStatus.textContent =
+            game.state !== "running"
+                ? game.state.toUpperCase()
+                : game.brakeEngaged
+                    ? "BRAKED"
+                    : game.powerLevel === 0
+                        ? "IDLE"
+                        : "RUNNING";
+    }
 }
 
 
 /* =========================================
-   22. START GAME
+   24. START GAME
 ========================================= */
 
 function startGame() {
@@ -2597,8 +2748,13 @@ function startGame() {
     game.state = "running";
     game.lastFrame = performance.now();
 
-    startOverlay.classList.add("hidden");
-    pauseOverlay.classList.add("hidden");
+    if (startOverlay) {
+        startOverlay.classList.add("hidden");
+    }
+
+    if (pauseOverlay) {
+        pauseOverlay.classList.add("hidden");
+    }
 
     pauseBtn.textContent = "⏸ PAUSE";
 
@@ -2607,7 +2763,7 @@ function startGame() {
 
 
 /* =========================================
-   23. PAUSE GAME
+   25. PAUSE GAME
 ========================================= */
 
 function pauseGame() {
@@ -2615,7 +2771,10 @@ function pauseGame() {
 
     game.state = "paused";
 
-    pauseOverlay.classList.remove("hidden");
+    if (pauseOverlay) {
+        pauseOverlay.classList.remove("hidden");
+    }
+
     pauseBtn.textContent = "▶ RESUME";
 
     updateHUD();
@@ -2623,7 +2782,7 @@ function pauseGame() {
 
 
 /* =========================================
-   24. RESUME GAME
+   26. RESUME GAME
 ========================================= */
 
 function resumeGame() {
@@ -2632,7 +2791,10 @@ function resumeGame() {
     game.state = "running";
     game.lastFrame = performance.now();
 
-    pauseOverlay.classList.add("hidden");
+    if (pauseOverlay) {
+        pauseOverlay.classList.add("hidden");
+    }
+
     pauseBtn.textContent = "⏸ PAUSE";
 
     updateHUD();
@@ -2640,7 +2802,7 @@ function resumeGame() {
 
 
 /* =========================================
-   25. RESTART GAME
+   27. RESTART GAME
 ========================================= */
 
 function restartGame() {
@@ -2653,8 +2815,11 @@ function restartGame() {
     game.frameCount = 0;
     game.fpsTimer = 0;
 
-    // Commit 12: Reset brake state.
+    // Commit 12: Reset brake.
     game.brakeEngaged = false;
+
+    // Commit 13: Reset power control.
+    game.powerLevel = 2;
 
     harbor.waterOffset = 0;
     harbor.gearAngle = 0;
@@ -2662,14 +2827,14 @@ function restartGame() {
     harbor.capstanAngle = 0;
     harbor.gearTrainAngle = 0;
 
-    // Commit 09: Reset anchor chain animation.
+    // Commit 09: Reset anchor chain.
     harbor.chainOffset = 0;
     harbor.chainSway = 0;
 
     // Commit 10: Reset water current.
     harbor.currentOffset = 0;
 
-    // Commit 11: Reset ratchet system.
+    // Commit 11: Reset ratchet.
     harbor.ratchetAngle = 0;
     harbor.pawlAngle = 0;
     harbor.ratchetLock = 1;
@@ -2681,8 +2846,16 @@ function restartGame() {
     harbor.brakePressure = 0;
     harbor.brakePulse = 0;
 
-    startOverlay.classList.remove("hidden");
-    pauseOverlay.classList.add("hidden");
+    // Commit 13: Reset throttle animation.
+    harbor.controlLeverAngle = 0;
+
+    if (startOverlay) {
+        startOverlay.classList.remove("hidden");
+    }
+
+    if (pauseOverlay) {
+        pauseOverlay.classList.add("hidden");
+    }
 
     pauseBtn.textContent = "⏸ PAUSE";
     startBtn.textContent = "START MISSION";
@@ -2693,7 +2866,7 @@ function restartGame() {
 
 
 /* =========================================
-   26. SOUND SETTING
+   28. SOUND SETTING
 ========================================= */
 
 function toggleSound() {
@@ -2711,7 +2884,7 @@ function toggleSound() {
 
 
 /* =========================================
-   27. GAME UPDATE
+   29. GAME UPDATE
 ========================================= */
 
 function update(deltaTime) {
@@ -2719,44 +2892,54 @@ function update(deltaTime) {
 
     game.elapsedTime += deltaTime;
 
+    // Water and environment.
     harbor.waterOffset +=
         CONFIG.waveSpeed * deltaTime;
-
-    harbor.gearAngle +=
-        CONFIG.gearSpeed * deltaTime;
-
-    harbor.gearTrainAngle +=
-        CONFIG.gearSpeed * deltaTime;
 
     harbor.lightAngle +=
         0.55 * deltaTime;
 
-    // Commit 12: Brake-controlled capstan movement.
-    const brakeMultiplier = game.brakeEngaged
-        ? CONFIG.brakeSlowFactor
-        : 1;
+    // Commit 13: Power and brake affect the mechanical system.
+    const mechanicalMultiplier = getMechanicalMultiplier();
 
-    harbor.capstanAngle +=
-        CONFIG.capstanSpeed *
-        brakeMultiplier *
+    // Gear system responds to selected power.
+    harbor.gearAngle +=
+        CONFIG.gearSpeed *
+        mechanicalMultiplier *
         deltaTime;
 
-    // Commit 09: Chain links move with the capstan.
+    harbor.gearTrainAngle +=
+        CONFIG.gearSpeed *
+        mechanicalMultiplier *
+        deltaTime;
+
+    // Capstan responds to selected power.
+    harbor.capstanAngle +=
+        CONFIG.capstanSpeed *
+        mechanicalMultiplier *
+        deltaTime;
+
+    // Anchor chains respond to selected power.
     harbor.chainOffset +=
-        CONFIG.chainSpeed * deltaTime;
+        CONFIG.chainSpeed *
+        mechanicalMultiplier *
+        deltaTime;
 
     harbor.chainSway +=
         0.8 * deltaTime;
 
-    // Commit 10: Water current animation.
+    // Water current remains independent.
     harbor.currentOffset +=
         CONFIG.bargeCurrentSpeed * deltaTime;
 
-    // Commit 11: Ratchet animation.
+    // Ratchet responds to power and brake.
     updateRatchet(deltaTime);
 
-    // Commit 12: Brake animation.
+    // Brake animation.
     updateMechanicalBrake(deltaTime);
+
+    // Throttle animation.
+    updateMechanicalControls(deltaTime);
 
     // Keep chain offset within a manageable range.
     if (harbor.chainOffset >= CONFIG.chainLinkSpacing) {
@@ -2767,10 +2950,12 @@ function update(deltaTime) {
         game.elapsedTime = CONFIG.duration;
         game.state = "ready";
 
-        // Release brake when the mission ends.
         game.brakeEngaged = false;
 
-        startOverlay.classList.remove("hidden");
+        if (startOverlay) {
+            startOverlay.classList.remove("hidden");
+        }
+
         startBtn.textContent = "RESTART MISSION";
     }
 
@@ -2779,7 +2964,7 @@ function update(deltaTime) {
 
 
 /* =========================================
-   28. MAIN ANIMATION LOOP
+   30. MAIN ANIMATION LOOP
 ========================================= */
 
 function gameLoop(timestamp) {
@@ -2815,7 +3000,7 @@ function gameLoop(timestamp) {
 
 
 /* =========================================
-   29. EVENT LISTENERS
+   31. EVENT LISTENERS
 ========================================= */
 
 startBtn.addEventListener("click", () => {
@@ -2828,6 +3013,7 @@ startBtn.addEventListener("click", () => {
     }
 });
 
+
 pauseBtn.addEventListener("click", () => {
     if (game.state === "running") {
         pauseGame();
@@ -2836,13 +3022,14 @@ pauseBtn.addEventListener("click", () => {
     }
 });
 
+
 resumeBtn.addEventListener("click", resumeGame);
 restartBtn.addEventListener("click", restartGame);
 soundBtn.addEventListener("click", toggleSound);
 
 
 /* =========================================
-   30. KEYBOARD CONTROLS
+   32. KEYBOARD CONTROLS
 ========================================= */
 
 document.addEventListener("keydown", (event) => {
@@ -2871,17 +3058,39 @@ document.addEventListener("keydown", (event) => {
         startGame();
     }
 
-    // Commit 12: B key toggles the mechanical brake.
+    // Commit 12: Mechanical brake.
     if (event.code === "KeyB") {
         if (event.repeat) return;
 
         toggleMechanicalBrake();
     }
+
+    // Commit 13: Increase power.
+    if (
+        event.code === "ArrowUp" ||
+        event.code === "KeyW"
+    ) {
+        if (event.repeat) return;
+
+        event.preventDefault();
+        increasePower();
+    }
+
+    // Commit 13: Decrease power.
+    if (
+        event.code === "ArrowDown" ||
+        event.code === "KeyS"
+    ) {
+        if (event.repeat) return;
+
+        event.preventDefault();
+        decreasePower();
+    }
 });
 
 
 /* =========================================
-   31. INITIALIZE GAME
+   33. INITIALIZE GAME
 ========================================= */
 
 function initializeGame() {
@@ -2899,6 +3108,8 @@ function initializeGame() {
     console.log("Animated Cargo Barge Movement System Loaded");
     console.log("Mechanical Ratchet System Loaded");
     console.log("Advanced Mechanical Brake System Loaded");
+    console.log("Advanced Mechanical Control System Loaded");
+    console.log("Power Levels:", CONFIG.powerLevels.length);
     console.log("Water Current System Loaded");
     console.log("Canvas:", GAME_WIDTH, "x", GAME_HEIGHT);
     console.log("Game State:", game.state);
