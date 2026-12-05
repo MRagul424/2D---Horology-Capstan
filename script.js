@@ -1,7 +1,6 @@
-
 /* =========================================
    G1040 - HOROLOGY CAPSTAN
-   COMMIT 05 - DETAILED HARBOR ENVIRONMENT
+   COMMIT 06 - CARGO BARGES AND WATER INTERACTION
 ========================================= */
 
 
@@ -104,7 +103,64 @@ const harbor = {
 
 
 /* =========================================
-   6. HELPER FUNCTIONS
+   6. CARGO BARGE DATA
+========================================= */
+
+const barges = [
+
+    {
+        id: 1,
+        name: "NORTH CARGO",
+        x: 185,
+        baseY: 382,
+        width: 176,
+        height: 54,
+        phase: 0.2,
+        drift: 0.55,
+        cargo: [
+            { x: 24, y: -37, w: 34, h: 30, color: "#9b6840" },
+            { x: 63, y: -43, w: 39, h: 36, color: "#b27a45" },
+            { x: 108, y: -34, w: 36, h: 27, color: "#806044" }
+        ]
+    },
+
+    {
+        id: 2,
+        name: "CENTRAL FREIGHT",
+        x: 475,
+        baseY: 452,
+        width: 190,
+        height: 57,
+        phase: 2.1,
+        drift: 0.38,
+        cargo: [
+            { x: 27, y: -39, w: 38, h: 32, color: "#8b5c3b" },
+            { x: 70, y: -47, w: 42, h: 40, color: "#bd8950" },
+            { x: 117, y: -36, w: 42, h: 29, color: "#93643e" }
+        ]
+    },
+
+    {
+        id: 3,
+        name: "EASTERN SUPPLY",
+        x: 735,
+        baseY: 390,
+        width: 174,
+        height: 53,
+        phase: 4.0,
+        drift: 0.48,
+        cargo: [
+            { x: 23, y: -36, w: 36, h: 29, color: "#a36d3e" },
+            { x: 64, y: -44, w: 39, h: 37, color: "#79543a" },
+            { x: 108, y: -35, w: 38, h: 28, color: "#c08b50" }
+        ]
+    }
+
+];
+
+
+/* =========================================
+   7. HELPER FUNCTIONS
 ========================================= */
 
 function clamp(value, min, max) {
@@ -756,7 +812,250 @@ function drawDock() {
 
 
 /* =========================================
-   11. DECORATIVE GEAR
+   11. CARGO BARGE RENDERING
+========================================= */
+
+function drawBargeReflection(barge, x, y) {
+
+    ctx.save();
+
+    ctx.globalAlpha = 0.16;
+
+    const reflectionGradient = ctx.createLinearGradient(
+        0, y, 0, y + barge.height + 30
+    );
+
+    reflectionGradient.addColorStop(0, "#172d39");
+    reflectionGradient.addColorStop(1, "rgba(15, 35, 48, 0)");
+
+    ctx.fillStyle = reflectionGradient;
+
+    ctx.beginPath();
+    ctx.moveTo(x + 10, y + 5);
+    ctx.lineTo(x + barge.width - 10, y + 5);
+    ctx.lineTo(x + barge.width - 27, y + barge.height + 25);
+    ctx.lineTo(x + 28, y + barge.height + 25);
+    ctx.closePath();
+    ctx.fill();
+
+    // Broken reflection streaks on the water
+    ctx.strokeStyle = "rgba(218, 202, 166, 0.24)";
+    ctx.lineWidth = 2;
+
+    for (let i = 0; i < 5; i++) {
+        const rx = x + 24 + i * 29;
+        const ry = y + barge.height + 8 + (i % 2) * 7;
+
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx + 15, ry + 2);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
+
+
+function drawCargoCrate(crate, x, y) {
+
+    const cx = x + crate.x;
+    const cy = y + crate.y;
+
+    // Crate shadow
+    ctx.fillStyle = "rgba(10, 20, 25, 0.28)";
+    ctx.fillRect(cx + 3, cy + 4, crate.w, crate.h);
+
+    // Wooden body
+    const crateGradient = ctx.createLinearGradient(
+        cx, cy, cx + crate.w, cy
+    );
+
+    crateGradient.addColorStop(0, crate.color);
+    crateGradient.addColorStop(0.5, "#c09259");
+    crateGradient.addColorStop(1, "#68472f");
+
+    ctx.fillStyle = crateGradient;
+    ctx.fillRect(cx, cy, crate.w, crate.h);
+
+    // Top edge
+    ctx.fillStyle = "rgba(235, 194, 132, 0.55)";
+    ctx.fillRect(cx, cy, crate.w, 4);
+
+    // Vertical wooden slats
+    ctx.strokeStyle = "rgba(48, 34, 23, 0.58)";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(cx + crate.w * 0.32, cy + 5);
+    ctx.lineTo(cx + crate.w * 0.32, cy + crate.h - 3);
+    ctx.moveTo(cx + crate.w * 0.68, cy + 5);
+    ctx.lineTo(cx + crate.w * 0.68, cy + crate.h - 3);
+    ctx.stroke();
+
+    // Center reinforcement band
+    ctx.fillStyle = "rgba(49, 39, 29, 0.38)";
+    ctx.fillRect(cx + 2, cy + crate.h * 0.48, crate.w - 4, 4);
+
+    // Corner metal fasteners
+    ctx.fillStyle = "#d0b47e";
+
+    [
+        [cx + 4, cy + 5],
+        [cx + crate.w - 6, cy + 5],
+        [cx + 4, cy + crate.h - 6],
+        [cx + crate.w - 6, cy + crate.h - 6]
+    ].forEach(([px, py]) => {
+        ctx.beginPath();
+        ctx.arc(px, py, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+}
+
+
+function drawCargoBarge(barge) {
+
+    const bob = Math.sin(harbor.waterOffset * 0.035 + barge.phase) * 3.2;
+    const sway = Math.sin(harbor.waterOffset * 0.018 + barge.phase) * barge.drift * 8;
+    const x = barge.x + sway;
+    const y = barge.baseY + bob;
+
+    ctx.save();
+
+    // Soft shadow beneath the floating hull
+    ctx.fillStyle = "rgba(8, 20, 29, 0.28)";
+    ctx.beginPath();
+    ctx.ellipse(
+        x + barge.width * 0.5,
+        y + barge.height + 5,
+        barge.width * 0.48,
+        10,
+        0,
+        0,
+        Math.PI * 2
+    );
+    ctx.fill();
+
+    // Water reflection
+    drawBargeReflection(barge, x, y);
+
+    // Hull body
+    const hullGradient = ctx.createLinearGradient(
+        x, y, x, y + barge.height
+    );
+
+    hullGradient.addColorStop(0, "#79543a");
+    hullGradient.addColorStop(0.42, "#4d392e");
+    hullGradient.addColorStop(1, "#252d32");
+
+    ctx.fillStyle = hullGradient;
+    ctx.beginPath();
+    ctx.moveTo(x + 4, y);
+    ctx.lineTo(x + barge.width - 4, y);
+    ctx.lineTo(x + barge.width - 22, y + barge.height);
+    ctx.lineTo(x + 22, y + barge.height);
+    ctx.closePath();
+    ctx.fill();
+
+    // Hull rim
+    ctx.strokeStyle = "#d0a66a";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x + 5, y + 1);
+    ctx.lineTo(x + barge.width - 5, y + 1);
+    ctx.stroke();
+
+    // Hull side panels
+    ctx.strokeStyle = "rgba(220, 177, 112, 0.34)";
+    ctx.lineWidth = 1.5;
+
+    for (let i = 1; i <= 4; i++) {
+        const px = x + 20 + i * ((barge.width - 40) / 5);
+
+        ctx.beginPath();
+        ctx.moveTo(px, y + 8);
+        ctx.lineTo(px - 5, y + barge.height - 8);
+        ctx.stroke();
+    }
+
+    // Cargo platform
+    ctx.fillStyle = "#b18a58";
+    ctx.fillRect(x + 13, y - 5, barge.width - 26, 8);
+
+    ctx.strokeStyle = "rgba(53, 39, 27, 0.65)";
+    ctx.lineWidth = 1;
+
+    for (let px = x + 20; px < x + barge.width - 15; px += 18) {
+        ctx.beginPath();
+        ctx.moveTo(px, y - 4);
+        ctx.lineTo(px, y + 2);
+        ctx.stroke();
+    }
+
+    // Cargo crates
+    barge.cargo.forEach(crate => {
+        drawCargoCrate(crate, x, y);
+    });
+
+    // Mooring rope and front bollards
+    ctx.strokeStyle = "#d0b47e";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(x + 13, y + 7);
+    ctx.quadraticCurveTo(x - 2, y + 20, x + 8, y + 28);
+    ctx.stroke();
+
+    ctx.fillStyle = "#d2b078";
+    [x + 17, x + barge.width - 17].forEach(px => {
+        ctx.beginPath();
+        ctx.arc(px, y + 5, 3, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // Small identification plate
+    ctx.fillStyle = "rgba(20, 29, 34, 0.82)";
+    ctx.fillRect(x + barge.width * 0.5 - 34, y + barge.height - 20, 68, 12);
+
+    ctx.fillStyle = "#e4c58b";
+    ctx.font = "700 8px Rajdhani, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`BARGE ${String(barge.id).padStart(2, "0")}`,
+        x + barge.width * 0.5,
+        y + barge.height - 11
+    );
+
+    // Waterline ripples around the hull
+    ctx.strokeStyle = "rgba(204, 224, 218, 0.42)";
+    ctx.lineWidth = 1.5;
+
+    ctx.beginPath();
+    ctx.moveTo(x + 25, y + barge.height + 2);
+    ctx.quadraticCurveTo(
+        x + barge.width * 0.5,
+        y + barge.height + 7 + Math.sin(harbor.waterOffset * 0.04 + barge.phase) * 2,
+        x + barge.width - 25,
+        y + barge.height + 2
+    );
+    ctx.stroke();
+
+    ctx.restore();
+
+}
+
+
+function drawCargoBarges() {
+
+    // Draw distant barges first, then the foreground vessel
+    [...barges]
+        .sort((a, b) => a.baseY - b.baseY)
+        .forEach(drawCargoBarge);
+
+}
+
+
+/* =========================================
+   12. DECORATIVE GEAR
 ========================================= */
 
 function drawGear(x, y, radius, angle) {
@@ -838,7 +1137,7 @@ function drawGear(x, y, radius, angle) {
 
 
 /* =========================================
-   12. HARBOR DECORATIONS
+   13. HARBOR DECORATIONS
 ========================================= */
 
 function drawDecorations() {
@@ -920,7 +1219,7 @@ function drawDecorations() {
 
 
 /* =========================================
-   13. COMPLETE SCENE RENDERING
+   14. COMPLETE SCENE RENDERING
 ========================================= */
 
 function render() {
@@ -935,13 +1234,15 @@ function render() {
 
     drawDock();
 
+    drawCargoBarges();
+
     drawDecorations();
 
 }
 
 
 /* =========================================
-   14. GAME HUD UPDATES
+   15. GAME HUD UPDATES
 ========================================= */
 
 function updateHUD() {
@@ -966,7 +1267,7 @@ function updateHUD() {
 
 
 /* =========================================
-   15. START GAME
+   16. START GAME
 ========================================= */
 
 function startGame() {
@@ -989,7 +1290,7 @@ function startGame() {
 
 
 /* =========================================
-   16. PAUSE GAME
+   17. PAUSE GAME
 ========================================= */
 
 function pauseGame() {
@@ -1008,7 +1309,7 @@ function pauseGame() {
 
 
 /* =========================================
-   17. RESUME GAME
+   18. RESUME GAME
 ========================================= */
 
 function resumeGame() {
@@ -1029,7 +1330,7 @@ function resumeGame() {
 
 
 /* =========================================
-   18. RESTART GAME
+   19. RESTART GAME
 ========================================= */
 
 function restartGame() {
@@ -1072,7 +1373,7 @@ function restartGame() {
 
 
 /* =========================================
-   19. SOUND SETTING
+   20. SOUND SETTING
 ========================================= */
 
 function toggleSound() {
@@ -1092,7 +1393,7 @@ function toggleSound() {
 
 
 /* =========================================
-   20. GAME UPDATE
+   21. GAME UPDATE
 ========================================= */
 
 function update(deltaTime) {
@@ -1109,6 +1410,10 @@ function update(deltaTime) {
 
     harbor.lightAngle +=
         0.55 * deltaTime;
+
+
+    // Cargo barges gently drift with the harbor current.
+    // Their bobbing and sideways sway are calculated during rendering.
 
 
     // End the current prototype session when time expires
@@ -1131,7 +1436,7 @@ function update(deltaTime) {
 
 
 /* =========================================
-   21. MAIN ANIMATION LOOP
+   22. MAIN ANIMATION LOOP
 ========================================= */
 
 function gameLoop(timestamp) {
@@ -1185,7 +1490,7 @@ function gameLoop(timestamp) {
 
 
 /* =========================================
-   22. EVENT LISTENERS
+   23. EVENT LISTENERS
 ========================================= */
 
 startBtn.addEventListener("click", () => {
@@ -1228,7 +1533,7 @@ soundBtn.addEventListener("click", toggleSound);
 
 
 /* =========================================
-   23. KEYBOARD CONTROLS
+   24. KEYBOARD CONTROLS
 ========================================= */
 
 document.addEventListener("keydown", (event) => {
@@ -1273,7 +1578,7 @@ document.addEventListener("keydown", (event) => {
 
 
 /* =========================================
-   24. INITIALIZE GAME
+   25. INITIALIZE GAME
 ========================================= */
 
 function initializeGame() {
