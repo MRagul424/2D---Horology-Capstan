@@ -1,7 +1,7 @@
 
 /* =========================================
    G1040 - HOROLOGY CAPSTAN
-   COMMIT 07 - MECHANICAL CAPSTAN SYSTEM
+   COMMIT 08 - ADVANCED GEAR ROTATION SYSTEM
 ========================================= */
 
 
@@ -80,6 +80,10 @@ const harbor = {
     gearAngle: 0,
     lightAngle: 0,
     capstanAngle: 0,
+
+    // Commit 08: Advanced gear rotation
+    gearTrainAngle: 0,
+
     waveSpeed: 12,
     gearSpeed: 0.25
 };
@@ -544,21 +548,17 @@ function drawCapstanBolt(x, y, radius = 3) {
 
 
 function drawCapstanBase() {
-    const baseGradient = ctx.createLinearGradient(
-        0, 0, 0, 24
-    );
+    const baseGradient = ctx.createLinearGradient(0, 0, 0, 24);
 
     baseGradient.addColorStop(0, "#d3ad69");
     baseGradient.addColorStop(0.45, "#765337");
     baseGradient.addColorStop(1, "#382c25");
 
-    // Base shadow
     ctx.fillStyle = "rgba(10, 17, 22, 0.42)";
     ctx.beginPath();
     ctx.ellipse(500, 273, 91, 13, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Lower foundation
     ctx.fillStyle = baseGradient;
     ctx.beginPath();
     ctx.moveTo(418, 247);
@@ -572,19 +572,16 @@ function drawCapstanBase() {
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Foundation metal bands
     ctx.fillStyle = "#3c4140";
     ctx.fillRect(425, 258, 150, 5);
 
     ctx.fillStyle = "#c7a15f";
     ctx.fillRect(430, 266, 140, 4);
 
-    // Foundation bolts
     [435, 457, 479, 521, 543, 565].forEach(x => {
         drawCapstanBolt(x, 253, 3);
     });
 
-    // Wooden mounting blocks
     const wood = ctx.createLinearGradient(0, 215, 0, 250);
 
     wood.addColorStop(0, "#bd8d51");
@@ -598,7 +595,6 @@ function drawCapstanBase() {
     ctx.lineWidth = 3;
     ctx.strokeRect(446, 216, 108, 34);
 
-    // Wooden grain
     ctx.strokeStyle = "rgba(45, 28, 18, 0.5)";
     ctx.lineWidth = 1;
 
@@ -617,9 +613,7 @@ function drawCapstanBase() {
 
 
 function drawCapstanDrum() {
-    const drumGradient = ctx.createLinearGradient(
-        425, 0, 575, 0
-    );
+    const drumGradient = ctx.createLinearGradient(425, 0, 575, 0);
 
     drumGradient.addColorStop(0, "#49382d");
     drumGradient.addColorStop(0.18, "#b17d42");
@@ -627,16 +621,13 @@ function drawCapstanDrum() {
     drumGradient.addColorStop(0.72, "#946437");
     drumGradient.addColorStop(1, "#382d27");
 
-    // Main vertical drum
     ctx.fillStyle = drumGradient;
     ctx.fillRect(463, 174, 74, 69);
 
-    // Drum side shadows
     ctx.fillStyle = "rgba(24, 27, 28, 0.48)";
     ctx.fillRect(463, 174, 8, 69);
     ctx.fillRect(529, 174, 8, 69);
 
-    // Vertical drum ribs
     ctx.strokeStyle = "rgba(53, 37, 24, 0.65)";
     ctx.lineWidth = 3;
 
@@ -647,7 +638,6 @@ function drawCapstanDrum() {
         ctx.stroke();
     }
 
-    // Highlighted vertical strips
     ctx.strokeStyle = "rgba(255, 222, 153, 0.45)";
     ctx.lineWidth = 2;
 
@@ -658,10 +648,7 @@ function drawCapstanDrum() {
         ctx.stroke();
     });
 
-    // Upper drum ring
-    const ringGradient = ctx.createLinearGradient(
-        0, 168, 0, 183
-    );
+    const ringGradient = ctx.createLinearGradient(0, 168, 0, 183);
 
     ringGradient.addColorStop(0, "#f0d18b");
     ringGradient.addColorStop(0.45, "#8e673d");
@@ -674,7 +661,6 @@ function drawCapstanDrum() {
     ctx.lineWidth = 2;
     ctx.strokeRect(455, 168, 90, 13);
 
-    // Lower drum ring
     ctx.fillStyle = "#9b713f";
     ctx.fillRect(455, 237, 90, 11);
 
@@ -682,13 +668,11 @@ function drawCapstanDrum() {
     ctx.lineWidth = 2;
     ctx.strokeRect(455, 237, 90, 11);
 
-    // Ring bolts
     [463, 481, 500, 519, 537].forEach(x => {
         drawCapstanBolt(x, 174, 2.5);
         drawCapstanBolt(x, 242, 2.5);
     });
 
-    // Decorative central plate
     ctx.fillStyle = "#28343a";
     ctx.beginPath();
     ctx.ellipse(500, 205, 17, 21, 0, 0, Math.PI * 2);
@@ -706,10 +690,7 @@ function drawCapstanDrum() {
 
 
 function drawCapstanAxle() {
-    // Main vertical axle
-    const axleGradient = ctx.createLinearGradient(
-        490, 0, 510, 0
-    );
+    const axleGradient = ctx.createLinearGradient(490, 0, 510, 0);
 
     axleGradient.addColorStop(0, "#4b5556");
     axleGradient.addColorStop(0.35, "#e1d2a5");
@@ -719,7 +700,6 @@ function drawCapstanAxle() {
     ctx.fillStyle = axleGradient;
     ctx.fillRect(491, 151, 18, 100);
 
-    // Axle top collar
     ctx.fillStyle = "#b98e4d";
     ctx.fillRect(485, 150, 30, 9);
 
@@ -727,7 +707,6 @@ function drawCapstanAxle() {
     ctx.lineWidth = 2;
     ctx.strokeRect(485, 150, 30, 9);
 
-    // Axle cap
     const capGradient = ctx.createRadialGradient(
         496, 147, 2,
         500, 150, 15
@@ -751,7 +730,6 @@ function drawCapstanAxle() {
     ctx.arc(500, 150, 5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Axle retaining bolts
     drawCapstanBolt(500, 150, 2.5);
 }
 
@@ -762,10 +740,7 @@ function drawCapstanHandle() {
     ctx.translate(500, 169);
     ctx.rotate(harbor.capstanAngle);
 
-    // Rotating crossbar
-    const handleGradient = ctx.createLinearGradient(
-        0, -5, 0, 5
-    );
+    const handleGradient = ctx.createLinearGradient(0, -5, 0, 5);
 
     handleGradient.addColorStop(0, "#f0d18b");
     handleGradient.addColorStop(0.5, "#9a713f");
@@ -778,7 +753,6 @@ function drawCapstanHandle() {
     ctx.lineWidth = 2;
     ctx.strokeRect(-88, -5, 176, 10);
 
-    // Handle reinforcement collars
     [-72, 72].forEach(x => {
         ctx.fillStyle = "#354147";
         ctx.fillRect(x - 5, -9, 10, 18);
@@ -788,7 +762,6 @@ function drawCapstanHandle() {
         ctx.strokeRect(x - 5, -9, 10, 18);
     });
 
-    // Handle end grips
     [-88, 88].forEach(x => {
         const gripGradient = ctx.createLinearGradient(
             x - 7, 0, x + 7, 0
@@ -808,7 +781,6 @@ function drawCapstanHandle() {
         drawCapstanBolt(x, 0, 2.5);
     });
 
-    // Center handle hub
     ctx.fillStyle = "#343e42";
     ctx.beginPath();
     ctx.arc(0, 0, 12, 0, Math.PI * 2);
@@ -828,7 +800,6 @@ function drawCapstanHandle() {
 
 
 function drawCapstanRope() {
-    // Rope wrapped around the drum
     ctx.save();
 
     ctx.strokeStyle = "#d7b779";
@@ -842,7 +813,6 @@ function drawCapstanRope() {
         ctx.stroke();
     }
 
-    // Rope leading toward the dock
     ctx.strokeStyle = "#c5a36c";
     ctx.lineWidth = 3;
 
@@ -858,7 +828,6 @@ function drawCapstanRope() {
 function drawMechanicalCapstan() {
     ctx.save();
 
-    // Ground shadow
     ctx.fillStyle = "rgba(8, 15, 20, 0.25)";
     ctx.beginPath();
     ctx.ellipse(500, 275, 105, 10, 0, 0, Math.PI * 2);
@@ -870,7 +839,6 @@ function drawMechanicalCapstan() {
     drawCapstanAxle();
     drawCapstanHandle();
 
-    // Small identification plate
     ctx.fillStyle = "#25343a";
     ctx.fillRect(470, 250, 60, 12);
 
@@ -1162,7 +1130,216 @@ function drawGear(x, y, radius, angle) {
 
 
 /* =========================================
-   15. HARBOR DECORATIONS
+   15. COMMIT 08 - ADVANCED GEAR SYSTEM
+========================================= */
+
+// Draw an individual precision mechanical gear.
+function drawPrecisionGear(x, y, radius, teeth, angle, color) {
+    ctx.save();
+
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    const innerRadius = radius * 0.76;
+    const toothDepth = radius * 0.20;
+    const toothAngle = (Math.PI * 2) / teeth;
+
+    // Gear shadow
+    ctx.fillStyle = "rgba(5, 12, 17, 0.35)";
+    ctx.beginPath();
+    ctx.arc(3, 4, radius + toothDepth, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Gear teeth
+    for (let i = 0; i < teeth; i++) {
+        ctx.save();
+        ctx.rotate(i * toothAngle);
+
+        const halfWidth = toothAngle * 0.29;
+
+        ctx.fillStyle = color;
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            Math.cos(-halfWidth) * innerRadius,
+            Math.sin(-halfWidth) * innerRadius
+        );
+
+        ctx.lineTo(
+            Math.cos(-halfWidth) * (radius + toothDepth),
+            Math.sin(-halfWidth) * (radius + toothDepth)
+        );
+
+        ctx.lineTo(
+            Math.cos(halfWidth) * (radius + toothDepth),
+            Math.sin(halfWidth) * (radius + toothDepth)
+        );
+
+        ctx.lineTo(
+            Math.cos(halfWidth) * innerRadius,
+            Math.sin(halfWidth) * innerRadius
+        );
+
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = "#463722";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    // Metallic gear body
+    const metalGradient = ctx.createRadialGradient(
+        -radius * 0.3,
+        -radius * 0.3,
+        2,
+        0,
+        0,
+        radius
+    );
+
+    metalGradient.addColorStop(0, "#f0d18b");
+    metalGradient.addColorStop(0.45, color);
+    metalGradient.addColorStop(1, "#493a2b");
+
+    ctx.fillStyle = metalGradient;
+    ctx.beginPath();
+    ctx.arc(0, 0, innerRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#e8c783";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Six inner mechanical cutouts
+    ctx.fillStyle = "#28363b";
+
+    for (let i = 0; i < 6; i++) {
+        const holeAngle = (Math.PI * 2 / 6) * i;
+
+        const hx = Math.cos(holeAngle) * radius * 0.49;
+        const hy = Math.sin(holeAngle) * radius * 0.49;
+
+        ctx.beginPath();
+        ctx.arc(hx, hy, radius * 0.105, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#d1ad6c";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+    }
+
+    // Central metallic hub
+    const hubGradient = ctx.createRadialGradient(
+        -4, -4, 1,
+        0, 0, radius * 0.3
+    );
+
+    hubGradient.addColorStop(0, "#f5dda0");
+    hubGradient.addColorStop(0.5, "#a47a43");
+    hubGradient.addColorStop(1, "#40372d");
+
+    ctx.fillStyle = hubGradient;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.29, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#e7c47e";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Center axle
+    ctx.fillStyle = "#26343a";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#e5c17b";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+
+// Draw the complete interconnected gear assembly.
+function drawGearTrain() {
+    ctx.save();
+
+    // Metallic mounting plate
+    const plateGradient = ctx.createLinearGradient(
+        0, 165, 0, 267
+    );
+
+    plateGradient.addColorStop(0, "#566065");
+    plateGradient.addColorStop(0.5, "#303c40");
+    plateGradient.addColorStop(1, "#1e292e");
+
+    ctx.fillStyle = plateGradient;
+
+    ctx.beginPath();
+    ctx.roundRect(605, 176, 166, 91, 8);
+    ctx.fill();
+
+    ctx.strokeStyle = "#c49a59";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Mounting plate bolts
+    [
+        [615, 185],
+        [760, 185],
+        [615, 258],
+        [760, 258]
+    ].forEach(([x, y]) => {
+        drawCapstanBolt(x, y, 3);
+    });
+
+    // Gear 1: Main driving gear
+    drawPrecisionGear(
+        630,
+        220,
+        24,
+        16,
+        harbor.gearTrainAngle,
+        "#bd914e"
+    );
+
+    // Gear 2: Intermediate gear
+    drawPrecisionGear(
+        677,
+        220,
+        23,
+        16,
+        -harbor.gearTrainAngle,
+        "#a8a08a"
+    );
+
+    // Gear 3: Output gear
+    drawPrecisionGear(
+        723,
+        220,
+        23,
+        16,
+        harbor.gearTrainAngle,
+        "#c49a59"
+    );
+
+    // Assembly label
+    ctx.fillStyle = "#f0d18b";
+    ctx.font = "700 9px Rajdhani, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("SYNCHRONISED GEAR TRAIN", 688, 258);
+
+    ctx.restore();
+}
+
+
+/* =========================================
+   16. HARBOR DECORATIONS
 ========================================= */
 
 function drawDecorations() {
@@ -1211,7 +1388,7 @@ function drawDecorations() {
 
 
 /* =========================================
-   16. COMPLETE SCENE RENDERING
+   17. COMPLETE SCENE RENDERING
 ========================================= */
 
 function render() {
@@ -1222,8 +1399,10 @@ function render() {
     drawWater();
     drawDock();
 
-    // New central mechanical capstan
     drawMechanicalCapstan();
+
+    // Commit 08: Advanced interconnected gears
+    drawGearTrain();
 
     drawCargoBarges();
     drawDecorations();
@@ -1231,7 +1410,7 @@ function render() {
 
 
 /* =========================================
-   17. GAME HUD UPDATES
+   18. GAME HUD UPDATES
 ========================================= */
 
 function updateHUD() {
@@ -1254,7 +1433,7 @@ function updateHUD() {
 
 
 /* =========================================
-   18. START GAME
+   19. START GAME
 ========================================= */
 
 function startGame() {
@@ -1273,7 +1452,7 @@ function startGame() {
 
 
 /* =========================================
-   19. PAUSE GAME
+   20. PAUSE GAME
 ========================================= */
 
 function pauseGame() {
@@ -1289,7 +1468,7 @@ function pauseGame() {
 
 
 /* =========================================
-   20. RESUME GAME
+   21. RESUME GAME
 ========================================= */
 
 function resumeGame() {
@@ -1306,7 +1485,7 @@ function resumeGame() {
 
 
 /* =========================================
-   21. RESTART GAME
+   22. RESTART GAME
 ========================================= */
 
 function restartGame() {
@@ -1324,6 +1503,9 @@ function restartGame() {
     harbor.lightAngle = 0;
     harbor.capstanAngle = 0;
 
+    // Commit 08: Reset interconnected gears
+    harbor.gearTrainAngle = 0;
+
     startOverlay.classList.remove("hidden");
     pauseOverlay.classList.add("hidden");
 
@@ -1336,7 +1518,7 @@ function restartGame() {
 
 
 /* =========================================
-   22. SOUND SETTING
+   23. SOUND SETTING
 ========================================= */
 
 function toggleSound() {
@@ -1354,7 +1536,7 @@ function toggleSound() {
 
 
 /* =========================================
-   23. GAME UPDATE
+   24. GAME UPDATE
 ========================================= */
 
 function update(deltaTime) {
@@ -1368,10 +1550,14 @@ function update(deltaTime) {
     harbor.gearAngle +=
         CONFIG.gearSpeed * deltaTime;
 
+    // Commit 08: Synchronised gear rotation
+    harbor.gearTrainAngle +=
+        CONFIG.gearSpeed * deltaTime;
+
     harbor.lightAngle +=
         0.55 * deltaTime;
 
-    // Smooth mechanical capstan rotation
+    // Mechanical capstan rotation
     harbor.capstanAngle +=
         CONFIG.capstanSpeed * deltaTime;
 
@@ -1391,7 +1577,7 @@ function update(deltaTime) {
 
 
 /* =========================================
-   24. MAIN ANIMATION LOOP
+   25. MAIN ANIMATION LOOP
 ========================================= */
 
 function gameLoop(timestamp) {
@@ -1427,7 +1613,7 @@ function gameLoop(timestamp) {
 
 
 /* =========================================
-   25. EVENT LISTENERS
+   26. EVENT LISTENERS
 ========================================= */
 
 startBtn.addEventListener("click", () => {
@@ -1454,7 +1640,7 @@ soundBtn.addEventListener("click", toggleSound);
 
 
 /* =========================================
-   26. KEYBOARD CONTROLS
+   27. KEYBOARD CONTROLS
 ========================================= */
 
 document.addEventListener("keydown", (event) => {
@@ -1486,7 +1672,7 @@ document.addEventListener("keydown", (event) => {
 
 
 /* =========================================
-   27. INITIALIZE GAME
+   28. INITIALIZE GAME
 ========================================= */
 
 function initializeGame() {
@@ -1499,6 +1685,7 @@ function initializeGame() {
     console.log("G1040 - HOROLOGY CAPSTAN");
     console.log("Canvas Game Engine Initialized");
     console.log("Mechanical Capstan System Loaded");
+    console.log("Advanced Gear Rotation System Loaded");
     console.log("Canvas:", GAME_WIDTH, "x", GAME_HEIGHT);
     console.log("Game State:", game.state);
     console.log("--------------------------------");
