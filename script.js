@@ -1,5 +1,5 @@
 /* ========================================= G1040 - HOROLOGY CAPSTAN
-COMMIT 14 - MECHANICAL CLUTCH & TORQUE TRANSMISSION
+COMMIT 15 - FLYWHEEL ENERGY STORAGE & MOMENTUM SYSTEM
 ========================================= */
 
 /* ========================================= 1. DOM ELEMENTS
@@ -7,22 +7,20 @@ COMMIT 14 - MECHANICAL CLUTCH & TORQUE TRANSMISSION
 
 const $ = (id) => document.getElementById(id);
 
-const canvas = $(“gameCanvas”);
+const canvas = $("gameCanvas");
 
-if (!canvas) { throw new Error(“Canvas element #gameCanvas was not
-found.”); }
+if (!canvas) { throw new Error("Canvas element #gameCanvas was not found."); }
 
-const ctx = canvas.getContext(“2d”);
+const ctx = canvas.getContext("2d");
 
-if (!ctx) { throw new Error(“Unable to initialize the Canvas 2D
-context.”); }
+if (!ctx) { throw new Error("Unable to initialize the Canvas 2D context."); }
 
-const startOverlay = $(“startOverlay”); const pauseOverlay =
-$(“pauseOverlay”);
+const startOverlay = $("startOverlay"); const pauseOverlay =
+$("pauseOverlay");
 
-const startBtn = $(“startBtn”); const pauseBtn = $(“pauseBtn”); const
-resumeBtn = $(“resumeBtn”); const restartBtn = $(“restartBtn”); const
-soundBtn = $(“soundBtn”);
+const startBtn = $("startBtn"); const pauseBtn = $("pauseBtn"); const
+resumeBtn = $("resumeBtn"); const restartBtn = $("restartBtn"); const
+soundBtn = $("soundBtn");
 
 /* ========================================= 2. CANVAS CONFIGURATION
 ========================================= */
@@ -31,12 +29,12 @@ const GAME_WIDTH = 1000; const GAME_HEIGHT = 560;
 
 canvas.width = GAME_WIDTH; canvas.height = GAME_HEIGHT;
 
-ctx.lineCap = “round”; ctx.lineJoin = “round”;
+ctx.lineCap = "round"; ctx.lineJoin = "round";
 
 /* ========================================= 3. GAME STATE
 ========================================= */
 
-const game = { state: “ready”, score: 0, elapsedTime: 0, deltaTime: 0,
+const game = { state: "ready", score: 0, elapsedTime: 0, deltaTime: 0,
 lastFrame: 0, fps: 0, frameCount: 0, fpsTimer: 0, soundEnabled: true,
 
     // Commit 12: Mechanical brake.
@@ -136,7 +134,7 @@ capstanAngle: 0, gearTrainAngle: 0,
 /* ========================================= 6. CARGO BARGE DATA
 ========================================= */
 
-const barges = [ { id: 1, name: “NORTH CARGO”, x: 185, baseY: 382,
+const barges = [ { id: 1, name: "NORTH CARGO", x: 185, baseY: 382,
 width: 176, height: 54, phase: 0.2, drift: 0.55,
 
         moveRange: 13,
@@ -211,7 +209,7 @@ Math.ceil(CONFIG.duration - seconds) );
 
 }
 
-function drawText(text, x, y, size, color, align = “left”) { ctx.save();
+function drawText(text, x, y, size, color, align = "left") { ctx.save();
 
     ctx.font = `600 ${size}px Rajdhani, sans-serif`;
     ctx.fillStyle = color;
@@ -229,8 +227,8 @@ CONTROL HELPERS ========================================= */
 function getPowerSettings() { return CONFIG.powerLevels[
 clamp(game.powerLevel, 0, CONFIG.powerLevels.length - 1) ]; }
 
-function setPowerLevel(level) { if ( game.state !== “running” &&
-game.state !== “paused” ) { return; }
+function setPowerLevel(level) { if ( game.state !== "running" &&
+game.state !== "paused" ) { return; }
 
     const previousLevel = game.powerLevel;
 
@@ -261,8 +259,8 @@ CLUTCH CONTROL ========================================= */
 function getClutchMultiplier() { return clamp(game.clutchEngagement, 0,
 1); }
 
-function toggleMechanicalClutch() { if (game.state !== “running” &&
-game.state !== “paused”) return;
+function toggleMechanicalClutch() { if (game.state !== "running" &&
+game.state !== "paused") return;
 
     game.clutchEngaged = !game.clutchEngaged;
 
@@ -300,8 +298,122 @@ getPowerSettings().multiplier;
 
     const clutchMultiplier = getClutchMultiplier();
 
-    return powerMultiplier * brakeMultiplier * clutchMultiplier;
+    // Stored rotational energy supplies limited torque as input power falls.
+    const flywheelAssist = game.flywheelSpeed * CONFIG.flywheelAssist;
+    const transmittedPower = Math.max(powerMultiplier, flywheelAssist);
 
+    return transmittedPower * brakeMultiplier * clutchMultiplier;
+
+}
+
+/* =========================================
+   8B. COMMIT 15 - FLYWHEEL ENERGY & MOMENTUM
+========================================= */
+
+function updateFlywheel(deltaTime) {
+    const requestedPower = getPowerSettings().multiplier;
+    const targetSpeed = clamp(requestedPower / 1.25, 0, CONFIG.flywheelMaxSpeed);
+
+    if (targetSpeed > game.flywheelSpeed) {
+        game.flywheelSpeed = Math.min(
+            targetSpeed,
+            game.flywheelSpeed + CONFIG.flywheelAcceleration * deltaTime
+        );
+    } else {
+        const coastRate = game.brakeEngaged
+            ? CONFIG.flywheelBrakeRate
+            : CONFIG.flywheelCoastRate;
+
+        game.flywheelSpeed = Math.max(
+            targetSpeed,
+            game.flywheelSpeed - coastRate * deltaTime
+        );
+    }
+
+    game.flywheelSpeed = clamp(game.flywheelSpeed, 0, CONFIG.flywheelMaxSpeed);
+    game.flywheelEnergy = Math.round(game.flywheelSpeed * game.flywheelSpeed * 100);
+    harbor.flywheelAngle += (1.2 + game.flywheelSpeed * 5.5) * deltaTime;
+    harbor.flywheelAngle %= Math.PI * 2;
+}
+
+function drawFlywheel() {
+    const x = 845;
+    const y = 365;
+    const radius = 39;
+    const speed = game.flywheelSpeed;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(5, 12, 17, 0.34)";
+    ctx.beginPath();
+    ctx.ellipse(x + 3, y + 34, 52, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const mount = ctx.createLinearGradient(x, y + 23, x, y + 39);
+    mount.addColorStop(0, "#d4b477");
+    mount.addColorStop(1, "#443326");
+    ctx.fillStyle = mount;
+    ctx.fillRect(x - 43, y + 22, 86, 14);
+    ctx.strokeStyle = "#e0c184";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x - 43, y + 22, 86, 14);
+
+    ctx.translate(x, y);
+    ctx.rotate(harbor.flywheelAngle);
+
+    const rim = ctx.createRadialGradient(-10, -12, 5, 0, 0, radius);
+    rim.addColorStop(0, "#e8ce91");
+    rim.addColorStop(0.48, "#a77c43");
+    rim.addColorStop(0.82, "#4a3a2d");
+    rim.addColorStop(1, "#d0ad69");
+    ctx.fillStyle = rim;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#e8cb8c";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.strokeStyle = "#d2b477";
+    ctx.lineWidth = 7;
+    ctx.lineCap = "round";
+    for (let i = 0; i < 6; i++) {
+        const angle = i * Math.PI / 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * 10, Math.sin(angle) * 10);
+        ctx.lineTo(Math.cos(angle) * 30, Math.sin(angle) * 30);
+        ctx.stroke();
+    }
+
+    const hub = ctx.createRadialGradient(-4, -4, 1, 0, 0, 13);
+    hub.addColorStop(0, "#f5dfa8");
+    hub.addColorStop(0.55, "#b88b4c");
+    hub.addColorStop(1, "#43352a");
+    ctx.fillStyle = hub;
+    ctx.beginPath();
+    ctx.arc(0, 0, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#f0d18b";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = "rgba(17, 28, 34, 0.92)";
+    ctx.fillRect(x - 52, y + 47, 104, 34);
+    ctx.strokeStyle = "#b99355";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x - 52, y + 47, 104, 34);
+    ctx.textAlign = "center";
+    ctx.font = "700 9px Rajdhani, sans-serif";
+    ctx.fillStyle = "#e8c989";
+    ctx.fillText("FLYWHEEL ENERGY", x, y + 59);
+    ctx.font = "700 11px Rajdhani, sans-serif";
+    ctx.fillStyle = speed > 0.55 ? "#8fd0a0" : "#e5c17b";
+    ctx.fillText(`${game.flywheelEnergy}%  •  ${Math.round(speed * 100)}% SPEED`, x, y + 73);
+
+    ctx.fillStyle = "#26383d";
+    ctx.fillRect(x - 43, y + 86, 86, 4);
+    ctx.fillStyle = speed > 0.55 ? "#78b98a" : "#d6a84f";
+    ctx.fillRect(x - 43, y + 86, 86 * speed, 4);
 }
 
 /* ========================================= 9. SKY RENDERING
@@ -574,7 +686,7 @@ function drawWater() { const gradient = ctx.createLinearGradient(0, 290,
 /* ========================================= 12. DOCK RENDERING
 ========================================= */
 
-function drawDock() { ctx.fillStyle = “#342d28”; ctx.fillRect(0, 278,
+function drawDock() { ctx.fillStyle = "#342d28"; ctx.fillRect(0, 278,
 GAME_WIDTH, 78);
 
     const dockGradient = ctx.createLinearGradient(0, 270, 0, 305);
@@ -1002,7 +1114,7 @@ function drawChainConnection() { ctx.save();
 /* ========================================= 14. MECHANICAL CAPSTAN
 SYSTEM ========================================= */
 
-function drawCapstanBolt(x, y, radius = 3) { ctx.fillStyle = “#d6b779”;
+function drawCapstanBolt(x, y, radius = 3) { ctx.fillStyle = "#d6b779";
 ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
 
     ctx.strokeStyle = "#5c4931";
@@ -1779,8 +1891,8 @@ game.brakeEngaged ? -0.65 : 0;
 
 }
 
-function toggleMechanicalBrake() { if ( game.state !== “running” &&
-game.state !== “paused” ) { return; }
+function toggleMechanicalBrake() { if ( game.state !== "running" &&
+game.state !== "paused" ) { return; }
 
     game.brakeEngaged = !game.brakeEngaged;
 
@@ -2385,7 +2497,7 @@ getBargeMovement(barge);
 
 }
 
-function drawCargoBarges() { […barges] .sort((a, b) => a.baseY -
+function drawCargoBarges() { [...barges] .sort((a, b) => a.baseY -
 b.baseY) .forEach(drawCargoBarge); }
 
 /* ========================================= 19. DECORATIVE GEAR
@@ -2701,6 +2813,9 @@ function render() { ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     // Commit 14: Mechanical clutch and torque transmission.
     drawMechanicalClutch();
 
+    // Commit 15: Flywheel energy storage and momentum system.
+    drawFlywheel();
+
     // Commit 11: Mechanical ratchet.
     drawMechanicalRatchet();
 
@@ -2717,8 +2832,8 @@ function render() { ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 /* ========================================= 23. GAME HUD UPDATES
 ========================================= */
 
-function updateHUD() { $(“score”).textContent =
-String(game.score).padStart(4, “0”);
+function updateHUD() { $("score").textContent =
+String(game.score).padStart(4, "0");
 
     $("timer").textContent =
         formatTime(game.elapsedTime);
@@ -2777,6 +2892,13 @@ String(game.score).padStart(4, “0”);
             : `RELEASED ${Math.round(game.clutchEngagement * 100)}%`;
     }
 
+    // Commit 15: Optional flywheel status element.
+    const flywheelStatus = $("flywheelStatus");
+
+    if (flywheelStatus) {
+        flywheelStatus.textContent = `${game.flywheelEnergy}% ENERGY`;
+    }
+
     const engineStatus = $("engineStatus");
 
     if (engineStatus) {
@@ -2797,7 +2919,7 @@ String(game.score).padStart(4, “0”);
 /* ========================================= 24. START GAME
 ========================================= */
 
-function startGame() { if (game.state !== “ready”) return;
+function startGame() { if (game.state !== "ready") return;
 
     game.state = "running";
     game.lastFrame = performance.now();
@@ -2819,7 +2941,7 @@ function startGame() { if (game.state !== “ready”) return;
 /* ========================================= 25. PAUSE GAME
 ========================================= */
 
-function pauseGame() { if (game.state !== “running”) return;
+function pauseGame() { if (game.state !== "running") return;
 
     game.state = "paused";
 
@@ -2836,7 +2958,7 @@ function pauseGame() { if (game.state !== “running”) return;
 /* ========================================= 26. RESUME GAME
 ========================================= */
 
-function resumeGame() { if (game.state !== “paused”) return;
+function resumeGame() { if (game.state !== "paused") return;
 
     game.state = "running";
     game.lastFrame = performance.now();
@@ -2854,7 +2976,7 @@ function resumeGame() { if (game.state !== “paused”) return;
 /* ========================================= 27. RESTART GAME
 ========================================= */
 
-function restartGame() { game.state = “ready”; game.score = 0;
+function restartGame() { game.state = "ready"; game.score = 0;
 game.elapsedTime = 0; game.deltaTime = 0; game.lastFrame = 0; game.fps =
 0; game.frameCount = 0; game.fpsTimer = 0;
 
@@ -2868,11 +2990,16 @@ game.elapsedTime = 0; game.deltaTime = 0; game.lastFrame = 0; game.fps =
     game.clutchEngaged = true;
     game.clutchEngagement = 1;
 
+    // Commit 15: Reset stored flywheel momentum.
+    game.flywheelSpeed = 0;
+    game.flywheelEnergy = 0;
+
     harbor.waterOffset = 0;
     harbor.gearAngle = 0;
     harbor.lightAngle = 0;
     harbor.capstanAngle = 0;
     harbor.gearTrainAngle = 0;
+    harbor.flywheelAngle = 0;
 
     // Commit 09: Reset anchor chain.
     harbor.chainOffset = 0;
@@ -2931,7 +3058,7 @@ function toggleSound() { game.soundEnabled = !game.soundEnabled;
 /* ========================================= 29. GAME UPDATE
 ========================================= */
 
-function update(deltaTime) { if (game.state !== “running”) return;
+function update(deltaTime) { if (game.state !== "running") return;
 
     game.elapsedTime += deltaTime;
 
@@ -2945,7 +3072,10 @@ function update(deltaTime) { if (game.state !== “running”) return;
     // Commit 14: Smoothly move clutch plates before calculating torque.
     updateMechanicalClutch(deltaTime);
 
-    // Power, brake and clutch jointly control mechanical torque.
+    // Commit 15: Update stored rotational energy before torque transmission.
+    updateFlywheel(deltaTime);
+
+    // Power, brake, clutch and flywheel jointly control mechanical torque.
     const mechanicalMultiplier = getMechanicalMultiplier();
 
     // Gear system responds to selected power.
@@ -3046,7 +3176,7 @@ performance.now();
 /* ========================================= 31. EVENT LISTENERS
 ========================================= */
 
-startBtn.addEventListener(“click”, () => { if (game.state === “ready”) {
+startBtn.addEventListener("click", () => { if (game.state === "ready") {
 if (game.elapsedTime >= CONFIG.duration) { restartGame(); }
 
         startGame();
@@ -3054,18 +3184,18 @@ if (game.elapsedTime >= CONFIG.duration) { restartGame(); }
 
 });
 
-pauseBtn.addEventListener(“click”, () => { if (game.state === “running”)
-{ pauseGame(); } else if (game.state === “paused”) { resumeGame(); } });
+pauseBtn.addEventListener("click", () => { if (game.state === "running")
+{ pauseGame(); } else if (game.state === "paused") { resumeGame(); } });
 
-resumeBtn.addEventListener(“click”, resumeGame);
-restartBtn.addEventListener(“click”, restartGame);
-soundBtn.addEventListener(“click”, toggleSound);
+resumeBtn.addEventListener("click", resumeGame);
+restartBtn.addEventListener("click", restartGame);
+soundBtn.addEventListener("click", toggleSound);
 
 /* ========================================= 32. KEYBOARD CONTROLS
 ========================================= */
 
-document.addEventListener(“keydown”, (event) => { if (event.code ===
-“Space”) { event.preventDefault();
+document.addEventListener("keydown", (event) => { if (event.code ===
+"Space") { event.preventDefault();
 
         if (event.repeat) return;
 
@@ -3145,6 +3275,7 @@ function initializeGame() { updateHUD(); render();
     console.log("Advanced Mechanical Control System Loaded");
     console.log("Mechanical Clutch & Torque Transmission Loaded");
     console.log("Clutch Control: C");
+    console.log("Flywheel Energy Storage & Momentum System Loaded");
     console.log("Power Levels:", CONFIG.powerLevels.length);
     console.log("Water Current System Loaded");
     console.log("Canvas:", GAME_WIDTH, "x", GAME_HEIGHT);
@@ -3153,4 +3284,5 @@ function initializeGame() { updateHUD(); render();
 
 }
 
-// Start the engine. initializeGame();
+// Start the engine.
+initializeGame();
