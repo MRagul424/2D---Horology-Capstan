@@ -1,6 +1,7 @@
+
 /* =========================================
    G1040 - HOROLOGY CAPSTAN
-   COMMIT 09 - ANIMATED ANCHOR CHAIN SYSTEM
+   COMMIT 10 - ANIMATED CARGO BARGE MOVEMENT
 ========================================= */
 
 
@@ -71,7 +72,12 @@ const CONFIG = {
     // Commit 09: Anchor chain settings
     chainSpeed: 32,
     chainLinkSpacing: 13,
-    chainLinkSize: 5
+    chainLinkSize: 5,
+
+    // Commit 10: Barge movement settings
+    bargeBobStrength: 3.2,
+    bargeCurrentSpeed: 0.22,
+    bargeWakeOpacity: 0.12
 };
 
 
@@ -89,6 +95,9 @@ const harbor = {
     // Commit 09: Anchor chain animation
     chainOffset: 0,
     chainSway: 0,
+
+    // Commit 10: Water current
+    currentOffset: 0,
 
     waveSpeed: 12,
     gearSpeed: 0.25
@@ -109,6 +118,13 @@ const barges = [
         height: 54,
         phase: 0.2,
         drift: 0.55,
+
+        // Commit 10: Movement properties
+        moveRange: 13,
+        moveSpeed: 0.42,
+        movePhase: 0.5,
+        currentFactor: 1.0,
+
         cargo: [
             { x: 24, y: -37, w: 34, h: 30, color: "#9b6840" },
             { x: 63, y: -43, w: 39, h: 36, color: "#b27a45" },
@@ -124,6 +140,13 @@ const barges = [
         height: 57,
         phase: 2.1,
         drift: 0.38,
+
+        // Commit 10: Movement properties
+        moveRange: 10,
+        moveSpeed: 0.32,
+        movePhase: 2.2,
+        currentFactor: 0.75,
+
         cargo: [
             { x: 27, y: -39, w: 38, h: 32, color: "#8b5c3b" },
             { x: 70, y: -47, w: 42, h: 40, color: "#bd8950" },
@@ -139,6 +162,13 @@ const barges = [
         height: 53,
         phase: 4.0,
         drift: 0.48,
+
+        // Commit 10: Movement properties
+        moveRange: 15,
+        moveSpeed: 0.38,
+        movePhase: 4.1,
+        currentFactor: 1.1,
+
         cargo: [
             { x: 23, y: -36, w: 36, h: 29, color: "#a36d3e" },
             { x: 64, y: -44, w: 39, h: 37, color: "#79543a" },
@@ -537,7 +567,6 @@ function drawDock() {
    12. COMMIT 09 - ANCHOR CHAIN SYSTEM
 ========================================= */
 
-// Calculate a point along a cubic Bezier curve.
 function getBezierPoint(t, p0, p1, p2, p3) {
     const inverse = 1 - t;
 
@@ -562,7 +591,6 @@ function getBezierPoint(t, p0, p1, p2, p3) {
 }
 
 
-// Create sampled positions along the chain curve.
 function createChainPath(p0, p1, p2, p3) {
     const points = [];
     const steps = 100;
@@ -596,7 +624,6 @@ function createChainPath(p0, p1, p2, p3) {
 }
 
 
-// Find a position and angle at a distance along the chain.
 function getChainPosition(path, distance) {
     const points = path.points;
 
@@ -645,18 +672,15 @@ function getChainPosition(path, distance) {
 }
 
 
-// Draw one metallic chain link.
 function drawChainLink(x, y, angle, alternate = false) {
     ctx.save();
 
     ctx.translate(x, y);
 
-    // Alternate link orientation for an interlocked chain.
     ctx.rotate(
         angle + (alternate ? Math.PI / 2 : 0)
     );
 
-    // Dark link shadow.
     ctx.strokeStyle = "rgba(8, 16, 21, 0.8)";
     ctx.lineWidth = 5;
 
@@ -664,7 +688,6 @@ function drawChainLink(x, y, angle, alternate = false) {
     ctx.ellipse(1, 2, 5.5, 2.7, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Main metal link.
     const linkGradient = ctx.createLinearGradient(
         -6, -3, 6, 3
     );
@@ -689,7 +712,6 @@ function drawChainLink(x, y, angle, alternate = false) {
     );
     ctx.stroke();
 
-    // Small metallic highlight.
     ctx.strokeStyle = "rgba(255, 235, 180, 0.8)";
     ctx.lineWidth = 1;
 
@@ -707,11 +729,9 @@ function drawChainLink(x, y, angle, alternate = false) {
 }
 
 
-// Draw a complete animated anchor chain.
 function drawAnchorChain(p0, p1, p2, p3, phase = 0) {
     const path = createChainPath(p0, p1, p2, p3);
 
-    // Main chain curve.
     ctx.save();
 
     ctx.strokeStyle = "rgba(8, 16, 22, 0.65)";
@@ -752,7 +772,6 @@ function drawAnchorChain(p0, p1, p2, p3, phase = 0) {
 
     ctx.restore();
 
-    // Moving chain links.
     const spacing = CONFIG.chainLinkSpacing;
 
     const offset =
@@ -779,20 +798,17 @@ function drawAnchorChain(p0, p1, p2, p3, phase = 0) {
 }
 
 
-// Draw the anchor fitting at the end of a chain.
 function drawAnchorFitting(x, y, angle) {
     ctx.save();
 
     ctx.translate(x, y);
     ctx.rotate(angle);
 
-    // Shadow.
     ctx.fillStyle = "rgba(5, 12, 17, 0.4)";
     ctx.beginPath();
     ctx.ellipse(3, 5, 18, 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Anchor shank.
     const metal = ctx.createLinearGradient(
         -12, 0, 12, 0
     );
@@ -809,14 +825,12 @@ function drawAnchorFitting(x, y, angle) {
     ctx.lineTo(0, 12);
     ctx.stroke();
 
-    // Top ring.
     ctx.lineWidth = 4;
 
     ctx.beginPath();
     ctx.ellipse(0, -15, 5, 4, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Anchor arms.
     ctx.lineWidth = 5;
 
     ctx.beginPath();
@@ -825,7 +839,6 @@ function drawAnchorFitting(x, y, angle) {
     ctx.lineTo(15, 10);
     ctx.stroke();
 
-    // Anchor flukes.
     ctx.fillStyle = "#a99467";
 
     ctx.beginPath();
@@ -842,7 +855,6 @@ function drawAnchorFitting(x, y, angle) {
     ctx.closePath();
     ctx.fill();
 
-    // Center joint.
     ctx.fillStyle = "#e0c78e";
     ctx.beginPath();
     ctx.arc(0, 1, 4, 0, Math.PI * 2);
@@ -852,7 +864,6 @@ function drawAnchorFitting(x, y, angle) {
 }
 
 
-// Draw a metal chain guide around the capstan.
 function drawChainGuide(x, y, angle) {
     ctx.save();
 
@@ -883,25 +894,19 @@ function drawChainGuide(x, y, angle) {
 }
 
 
-// Draw both anchor chains.
 function drawAnchorChains() {
     const sway = Math.sin(harbor.chainSway) * 2;
 
-    // Left chain.
     const leftStart = { x: 462, y: 210 };
-
     const leftControl1 = { x: 430, y: 224 + sway };
     const leftControl2 = { x: 405, y: 250 + sway };
     const leftEnd = { x: 365, y: 365 };
 
-    // Right chain.
     const rightStart = { x: 538, y: 210 };
-
     const rightControl1 = { x: 570, y: 224 - sway };
     const rightControl2 = { x: 595, y: 250 - sway };
     const rightEnd = { x: 635, y: 365 };
 
-    // Chain paths.
     drawAnchorChain(
         leftStart,
         leftControl1,
@@ -918,17 +923,14 @@ function drawAnchorChains() {
         CONFIG.chainLinkSpacing / 2
     );
 
-    // Chain guides.
     drawChainGuide(462, 210, -0.65);
     drawChainGuide(538, 210, 0.65);
 
-    // Anchor fittings.
     drawAnchorFitting(365, 365, 0.1);
     drawAnchorFitting(635, 365, -0.1);
 }
 
 
-// Draw the capstan chain connection.
 function drawChainConnection() {
     ctx.save();
 
@@ -1367,21 +1369,120 @@ function drawCargoCrate(crate, x, y) {
 }
 
 
-function drawCargoBarge(barge) {
+/* =========================================
+   COMMIT 10 - BARGE WAKE SYSTEM
+========================================= */
+
+function drawBargeWake(barge, x, y, movement) {
+    ctx.save();
+
+    const wakeStrength = Math.abs(movement);
+
+    ctx.globalAlpha = clamp(
+        CONFIG.bargeWakeOpacity + wakeStrength * 0.015,
+        0.1,
+        0.3
+    );
+
+    ctx.strokeStyle = "#d7e5d9";
+    ctx.lineWidth = 1.5;
+
+    const direction = movement >= 0 ? -1 : 1;
+
+    for (let i = 0; i < 4; i++) {
+        const offsetY = i * 5;
+
+        const startX = movement >= 0
+            ? x + barge.width - 8
+            : x + 8;
+
+        const endX =
+            startX + direction * (22 + i * 7);
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            startX,
+            y + barge.height + 7 + offsetY
+        );
+
+        ctx.quadraticCurveTo(
+            startX + direction * 12,
+            y + barge.height + 3 + offsetY,
+            endX,
+            y + barge.height + 8 + offsetY
+        );
+
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
+
+
+/* =========================================
+   COMMIT 10 - CARGO BARGE MOVEMENT
+========================================= */
+
+function getBargeMovement(barge) {
+    // Vertical floating movement.
     const bob =
-        Math.sin(harbor.waterOffset * 0.035 + barge.phase) * 3.2;
+        Math.sin(
+            harbor.waterOffset * 0.035 + barge.phase
+        ) * CONFIG.bargeBobStrength;
 
+    // Natural horizontal swaying.
     const sway =
-        Math.sin(harbor.waterOffset * 0.018 + barge.phase) *
-        barge.drift * 8;
+        Math.sin(
+            harbor.waterOffset * 0.018 + barge.phase
+        ) * barge.drift * 8;
 
-    const x = barge.x + sway;
+    // Smooth horizontal travel.
+    const travel =
+        Math.sin(
+            game.elapsedTime * barge.moveSpeed +
+            barge.movePhase
+        ) * barge.moveRange;
+
+    // Water current influence.
+    const current =
+        Math.sin(
+            harbor.currentOffset +
+            barge.phase
+        ) * 4 * barge.currentFactor;
+
+    // Combined movement.
+    const x = barge.x + sway + travel + current;
     const y = barge.baseY + bob;
+
+    // Approximate movement direction.
+    const movement =
+        Math.cos(
+            game.elapsedTime * barge.moveSpeed +
+            barge.movePhase
+        ) * barge.moveRange * barge.moveSpeed;
+
+    return {
+        x,
+        y,
+        movement
+    };
+}
+
+
+function drawCargoBarge(barge) {
+    const movement = getBargeMovement(barge);
+
+    const x = movement.x;
+    const y = movement.y;
 
     ctx.save();
 
+    // Water shadow.
     ctx.fillStyle = "rgba(8, 20, 29, 0.28)";
+
     ctx.beginPath();
+
     ctx.ellipse(
         x + barge.width * 0.5,
         y + barge.height + 5,
@@ -1391,12 +1492,26 @@ function drawCargoBarge(barge) {
         0,
         Math.PI * 2
     );
+
     ctx.fill();
 
+    // Reflection.
     drawBargeReflection(barge, x, y);
 
+    // Animated wake.
+    drawBargeWake(
+        barge,
+        x,
+        y,
+        movement.movement
+    );
+
+    // Hull gradient.
     const hullGradient = ctx.createLinearGradient(
-        x, y, x, y + barge.height
+        x,
+        y,
+        x,
+        y + barge.height
     );
 
     hullGradient.addColorStop(0, "#79543a");
@@ -1404,26 +1519,33 @@ function drawCargoBarge(barge) {
     hullGradient.addColorStop(1, "#252d32");
 
     ctx.fillStyle = hullGradient;
+
     ctx.beginPath();
+
     ctx.moveTo(x + 4, y);
     ctx.lineTo(x + barge.width - 4, y);
     ctx.lineTo(x + barge.width - 22, y + barge.height);
     ctx.lineTo(x + 22, y + barge.height);
+
     ctx.closePath();
     ctx.fill();
 
+    // Hull upper edge.
     ctx.strokeStyle = "#d0a66a";
     ctx.lineWidth = 4;
+
     ctx.beginPath();
     ctx.moveTo(x + 5, y + 1);
     ctx.lineTo(x + barge.width - 5, y + 1);
     ctx.stroke();
 
+    // Hull details.
     ctx.strokeStyle = "rgba(220, 177, 112, 0.34)";
     ctx.lineWidth = 1.5;
 
     for (let i = 1; i <= 4; i++) {
-        const px = x + 20 + i * ((barge.width - 40) / 5);
+        const px =
+            x + 20 + i * ((barge.width - 40) / 5);
 
         ctx.beginPath();
         ctx.moveTo(px, y + 8);
@@ -1431,31 +1553,52 @@ function drawCargoBarge(barge) {
         ctx.stroke();
     }
 
+    // Wooden deck.
     ctx.fillStyle = "#b18a58";
-    ctx.fillRect(x + 13, y - 5, barge.width - 26, 8);
+
+    ctx.fillRect(
+        x + 13,
+        y - 5,
+        barge.width - 26,
+        8
+    );
 
     ctx.strokeStyle = "rgba(53, 39, 27, 0.65)";
     ctx.lineWidth = 1;
 
-    for (let px = x + 20; px < x + barge.width - 15; px += 18) {
+    for (
+        let px = x + 20;
+        px < x + barge.width - 15;
+        px += 18
+    ) {
         ctx.beginPath();
         ctx.moveTo(px, y - 4);
         ctx.lineTo(px, y + 2);
         ctx.stroke();
     }
 
+    // Cargo moves with the barge.
     barge.cargo.forEach(crate => {
         drawCargoCrate(crate, x, y);
     });
 
+    // Mooring rope.
     ctx.strokeStyle = "#d0b47e";
     ctx.lineWidth = 2;
 
     ctx.beginPath();
     ctx.moveTo(x + 13, y + 7);
-    ctx.quadraticCurveTo(x - 2, y + 20, x + 8, y + 28);
+
+    ctx.quadraticCurveTo(
+        x - 2,
+        y + 20,
+        x + 8,
+        y + 28
+    );
+
     ctx.stroke();
 
+    // Metal fittings.
     ctx.fillStyle = "#d2b078";
 
     [x + 17, x + barge.width - 17].forEach(px => {
@@ -1464,8 +1607,15 @@ function drawCargoBarge(barge) {
         ctx.fill();
     });
 
+    // Barge identification plate.
     ctx.fillStyle = "rgba(20, 29, 34, 0.82)";
-    ctx.fillRect(x + barge.width * 0.5 - 34, y + barge.height - 20, 68, 12);
+
+    ctx.fillRect(
+        x + barge.width * 0.5 - 34,
+        y + barge.height - 20,
+        68,
+        12
+    );
 
     ctx.fillStyle = "#e4c58b";
     ctx.font = "700 8px Rajdhani, sans-serif";
@@ -1477,18 +1627,27 @@ function drawCargoBarge(barge) {
         y + barge.height - 11
     );
 
+    // Waterline.
     ctx.strokeStyle = "rgba(204, 224, 218, 0.42)";
     ctx.lineWidth = 1.5;
 
     ctx.beginPath();
-    ctx.moveTo(x + 25, y + barge.height + 2);
+
+    ctx.moveTo(
+        x + 25,
+        y + barge.height + 2
+    );
+
     ctx.quadraticCurveTo(
         x + barge.width * 0.5,
         y + barge.height + 7 +
-        Math.sin(harbor.waterOffset * 0.04 + barge.phase) * 2,
+        Math.sin(
+            harbor.waterOffset * 0.04 + barge.phase
+        ) * 2,
         x + barge.width - 25,
         y + barge.height + 2
     );
+
     ctx.stroke();
 
     ctx.restore();
@@ -1814,7 +1973,9 @@ function render() {
     drawMechanicalCapstan();
     drawGearTrain();
 
+    // Commit 10: Moving cargo barges.
     drawCargoBarges();
+
     drawDecorations();
 }
 
@@ -1838,7 +1999,6 @@ function updateHUD() {
     $("capstanStatus").textContent =
         game.state === "running" ? "ACTIVE" : "IDLE";
 
-    // Commit 09: Dynamic chain status.
     let chainStatus = "READY";
 
     if (game.state === "running") {
@@ -1927,6 +2087,9 @@ function restartGame() {
     harbor.chainOffset = 0;
     harbor.chainSway = 0;
 
+    // Commit 10: Reset water current.
+    harbor.currentOffset = 0;
+
     startOverlay.classList.remove("hidden");
     pauseOverlay.classList.add("hidden");
 
@@ -1986,6 +2149,10 @@ function update(deltaTime) {
 
     harbor.chainSway +=
         0.8 * deltaTime;
+
+    // Commit 10: Water current animation.
+    harbor.currentOffset +=
+        CONFIG.bargeCurrentSpeed * deltaTime;
 
     // Keep chain offset within a manageable range.
     if (harbor.chainOffset >= CONFIG.chainLinkSpacing) {
@@ -2115,6 +2282,8 @@ function initializeGame() {
     console.log("Mechanical Capstan System Loaded");
     console.log("Advanced Gear Rotation System Loaded");
     console.log("Animated Anchor Chain System Loaded");
+    console.log("Animated Cargo Barge Movement System Loaded");
+    console.log("Water Current System Loaded");
     console.log("Canvas:", GAME_WIDTH, "x", GAME_HEIGHT);
     console.log("Game State:", game.state);
     console.log("--------------------------------");
