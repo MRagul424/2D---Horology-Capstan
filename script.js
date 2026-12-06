@@ -68,7 +68,14 @@ lastFrame: 0, fps: 0, frameCount: 0, fpsTimer: 0, soundEnabled: true,
     machineCondition: 100,
     maintenanceCount: 0,
     maintenanceFlash: 0,
-    maintenanceMessage: "MACHINE OPTIMAL"
+    maintenanceMessage: "MACHINE OPTIMAL",
+
+    // Commit 18: Emergency safety interlock.
+    emergencyActive: false,
+    safetyLock: false,
+    emergencyReason: "",
+    emergencyCount: 0,
+    safetyFlash: 0
 
 };
 
@@ -296,6 +303,11 @@ clamp(game.powerLevel, 0, CONFIG.powerLevels.length - 1) ]; }
 
 function setPowerLevel(level) { if ( game.state !== "running" &&
 game.state !== "paused" ) { return; }
+    if (game.safetyLock && level > 0) {
+        game.maintenanceMessage = "SAFETY LOCK - RESET WITH R";
+        updateHUD();
+        return;
+    }
 
     const previousLevel = game.powerLevel;
 
@@ -328,6 +340,7 @@ function getClutchMultiplier() { return clamp(game.clutchEngagement, 0,
 
 function toggleMechanicalClutch() { if (game.state !== "running" &&
 game.state !== "paused") return;
+    if (game.safetyLock && !game.clutchEngaged) return;
 
     game.clutchEngaged = !game.clutchEngaged;
 
@@ -405,6 +418,84 @@ function updateFlywheel(deltaTime) {
 }
 
 function drawFlywheel() {
+    const x = 845;
+    const y = 365;
+    const radius = 39;
+    const speed = game.flywheelSpeed;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(5, 12, 17, 0.34)";
+    ctx.beginPath();
+    ctx.ellipse(x + 3, y + 34, 52, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const mount = ctx.createLinearGradient(x, y + 23, x, y + 39);
+    mount.addColorStop(0, "#d4b477");
+    mount.addColorStop(1, "#443326");
+    ctx.fillStyle = mount;
+    ctx.fillRect(x - 43, y + 22, 86, 14);
+    ctx.strokeStyle = "#e0c184";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x - 43, y + 22, 86, 14);
+
+    ctx.translate(x, y);
+    ctx.rotate(harbor.flywheelAngle);
+
+    const rim = ctx.createRadialGradient(-10, -12, 5, 0, 0, radius);
+    rim.addColorStop(0, "#e8ce91");
+    rim.addColorStop(0.48, "#a77c43");
+    rim.addColorStop(0.82, "#4a3a2d");
+    rim.addColorStop(1, "#d0ad69");
+    ctx.fillStyle = rim;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#e8cb8c";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.strokeStyle = "#d2b477";
+    ctx.lineWidth = 7;
+    ctx.lineCap = "round";
+    for (let i = 0; i < 6; i++) {
+        const angle = i * Math.PI / 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * 10, Math.sin(angle) * 10);
+        ctx.lineTo(Math.cos(angle) * 30, Math.sin(angle) * 30);
+        ctx.stroke();
+    }
+
+    const hub = ctx.createRadialGradient(-4, -4, 1, 0, 0, 13);
+    hub.addColorStop(0, "#f5dfa8");
+    hub.addColorStop(0.55, "#b88b4c");
+    hub.addColorStop(1, "#43352a");
+    ctx.fillStyle = hub;
+    ctx.beginPath();
+    ctx.arc(0, 0, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#f0d18b";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = "rgba(17, 28, 34, 0.92)";
+    ctx.fillRect(x - 52, y + 47, 104, 34);
+    ctx.strokeStyle = "#b99355";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x - 52, y + 47, 104, 34);
+    ctx.textAlign = "center";
+    ctx.font = "700 9px Rajdhani, sans-serif";
+    ctx.fillStyle = "#e8c989";
+    ctx.fillText("FLYWHEEL ENERGY", x, y + 59);
+    ctx.font = "700 11px Rajdhani, sans-serif";
+    ctx.fillStyle = speed > 0.55 ? "#8fd0a0" : "#e5c17b";
+    ctx.fillText(`${game.flywheelEnergy}%  •  ${Math.round(speed * 100)}% SPEED`, x, y + 73);
+
+    ctx.fillStyle = "#26383d";
+    ctx.fillRect(x - 43, y + 86, 86, 4);
+    ctx.fillStyle = speed > 0.55 ? "#78b98a" : "#d6a84f";
+    ctx.fillRect(x - 43, y + 86, 86 * speed, 4);
+}
     const x = 845;
     const y = 365;
     const radius = 39;
@@ -602,6 +693,144 @@ function getWearMultiplier() {
     return 1 - wear * CONFIG.wornTorquePenalty;
 }
 
+/* =========================================
+   COMMIT 18 - EMERGENCY SAFETY INTERLOCK
+========================================= */
+
+function triggerEmergencyStop(reason) {
+    if (game.safetyLock) return;
+
+    game.emergencyActive = true;
+    game.safetyLock = true;
+    game.emergencyReason = reason;
+    game.emergencyCount++;
+    game.safetyFlash = 4;
+    game.hauling = false;
+    game.powerLevel = 0;
+    game.brakeEngaged = true;
+    game.clutchEngaged = false;
+    game.maintenanceMessage = "EMERGENCY LOCK - CHECK SYSTEMS";
+
+    console.warn("EMERGENCY SAFETY INTERLOCK:", reason);
+    updateHUD();
+}
+
+function resetSafetyInterlock() {
+    if (!game.safetyLock ||
+        (game.state !== "running" && game.state !== "paused")) return;
+
+    const safelyConfigured =
+        game.powerLevel === 0 &&
+        game.brakeEngaged &&
+        !game.clutchEngaged;
+
+    if (!safelyConfigured) {
+        game.maintenanceMessage = "RESET DENIED - STOP, BRAKE, OPEN CLUTCH";
+        game.maintenanceFlash = 2.5;
+        updateHUD();
+        return;
+    }
+
+    if (game.chainTension >= CONFIG.overloadRecovery) {
+        game.maintenanceMessage = "RESET DENIED - CHAIN LOAD STILL HIGH";
+        game.maintenanceFlash = 2.5;
+        updateHUD();
+        return;
+    }
+
+    if (game.machineCondition <= 0) {
+        game.maintenanceMessage = "RESET DENIED - SERVICE MACHINE FIRST";
+        game.maintenanceFlash = 2.5;
+        updateHUD();
+        return;
+    }
+
+    game.safetyLock = false;
+    game.emergencyActive = false;
+    game.emergencyReason = "";
+    game.safetyFlash = 0;
+    game.maintenanceMessage = "SAFETY INTERLOCK RESET - READY";
+    game.maintenanceFlash = 3;
+    console.log("Safety interlock reset. Machine remains stopped.");
+    updateHUD();
+}
+
+function updateSafetyInterlock(deltaTime) {
+    game.safetyFlash = Math.max(0, game.safetyFlash - deltaTime);
+    if (game.safetyLock) return;
+
+    if (game.chainTension >= CONFIG.overloadLimit) {
+        triggerEmergencyStop("CRITICAL CHAIN TENSION");
+    } else if (game.machineCondition <= 0) {
+        triggerEmergencyStop("MECHANICAL CONDITION CRITICAL");
+    }
+}
+
+function drawSafetyInterlockPanel() {
+    const x = 390, y = 18, w = 220, h = 92;
+    const locked = game.safetyLock;
+    const warning = !locked && (
+        game.chainTension >= CONFIG.overloadRecovery ||
+        game.machineCondition < CONFIG.maintenanceMinimumCondition
+    );
+    const color = locked ? "#ef765f" : warning ? "#e0b35f" : "#8fc49a";
+
+    ctx.save();
+    ctx.fillStyle = "rgba(7, 15, 21, 0.91)";
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = locked && Math.floor(game.elapsedTime * 5) % 2 === 0 ? 3 : 1.7;
+    ctx.strokeRect(x, y, w, h);
+
+    ctx.textAlign = "left";
+    ctx.font = "700 12px Rajdhani, sans-serif";
+    ctx.fillStyle = "#f0d18b";
+    ctx.fillText("SAFETY INTERLOCK", x + 10, y + 17);
+
+    ctx.font = "700 15px Rajdhani, sans-serif";
+    ctx.fillStyle = color;
+    ctx.fillText(locked ? "EMERGENCY LOCK" : warning ? "CAUTION - MONITOR" : "SYSTEM SECURE", x + 10, y + 39);
+
+    ctx.font = "600 10px Rajdhani, sans-serif";
+    ctx.fillStyle = "#e1d7c3";
+    const detail = locked
+        ? game.emergencyReason
+        : game.chainTension >= CONFIG.overloadRecovery
+            ? "CHAIN LOAD APPROACHING LIMIT"
+            : game.machineCondition < CONFIG.maintenanceMinimumCondition
+                ? "MECHANICAL SERVICE REQUIRED SOON"
+                : "NO ACTIVE SAFETY WARNINGS";
+    ctx.fillText(detail, x + 10, y + 57);
+    ctx.fillText(locked ? "R  •  RESET AFTER CHECKS" : "X  •  EMERGENCY STOP", x + 10, y + 77);
+    ctx.restore();
+}
+
+function drawEmergencyBanner() {
+    if (!game.safetyLock) return;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 12, 15, 0.84)";
+    ctx.fillRect(285, 205, 430, 128);
+    ctx.strokeStyle = "#ef765f";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(285, 205, 430, 128);
+
+    ctx.textAlign = "center";
+    ctx.font = "700 25px Rajdhani, sans-serif";
+    ctx.fillStyle = "#ff927b";
+    ctx.fillText("EMERGENCY STOP ACTIVE", 500, 244);
+
+    ctx.font = "700 13px Rajdhani, sans-serif";
+    ctx.fillStyle = "#f3dfc2";
+    ctx.fillText(game.emergencyReason, 500, 272);
+
+    ctx.font = "600 12px Rajdhani, sans-serif";
+    ctx.fillStyle = "#e8c989";
+    ctx.fillText("Inspect the load and machine condition before reset", 500, 296);
+    ctx.fillText("Press R to reset the safety interlock", 500, 316);
+    ctx.restore();
+}
+
 function drawMaintenancePanel() {
     const x = 18;
     const y = 18;
@@ -646,7 +875,7 @@ function drawMaintenancePanel() {
 }
 
 function startHauling() {
-    if (game.state !== "running") return;
+    if (game.state !== "running" || game.safetyLock) return;
     if (game.bargesDelivered >= CONFIG.targetBarges) return;
     if (game.overload) return;
 
@@ -668,7 +897,7 @@ function startHauling() {
 }
 
 function updateHauling(deltaTime, mechanicalMultiplier) {
-    if (!game.hauling || game.state !== "running") return;
+    if (game.safetyLock || !game.hauling || game.state !== "running") return;
 
     const activeBarge = getActiveBarge();
     if (!activeBarge || activeBarge.delivered || game.overload) {
@@ -697,8 +926,7 @@ function updateHauling(deltaTime, mechanicalMultiplier) {
 
         const nextIndex = barges.findIndex((barge) => !barge.delivered);
         game.selectedBargeIndex = nextIndex < 0 ? 0 : nextIndex;
-
-        if (game.bargesDelivered >= CONFIG.targetBarges) {
+                if (game.bargesDelivered >= CONFIG.targetBarges) {
             game.missionBonus = Math.max(
                 0,
                 Math.ceil(CONFIG.duration - game.elapsedTime) * CONFIG.missionTimeBonus
@@ -1126,8 +1354,7 @@ GAME_WIDTH, 78);
     for (let x = 35; x < GAME_WIDTH; x += 125) {
         ctx.fillStyle = "#44372c";
         ctx.fillRect(x, 299, 12, 55);
-
-        ctx.fillStyle = "#70543a";
+                ctx.fillStyle = "#70543a";
         ctx.fillRect(x + 2, 301, 3, 48);
 
         ctx.strokeStyle = "#51402f";
@@ -1547,7 +1774,7 @@ ctx.createLinearGradient(0, 0, 0, 24);
 
     ctx.strokeStyle = "#e0bd7b";
     ctx.lineWidth = 3;
-    ctx.stroke();
+        ctx.stroke();
 
     ctx.fillStyle = "#3c4140";
     ctx.fillRect(425, 258, 150, 5);
@@ -1966,8 +2193,7 @@ function drawRatchetPawl(x, y) { ctx.save();
 
     ctx.strokeStyle = "rgba(5, 12, 17, 0.4)";
     ctx.lineWidth = 10;
-
-    ctx.beginPath();
+        ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(-28, 27);
     ctx.stroke();
@@ -2290,6 +2516,7 @@ game.brakeEngaged ? -0.65 : 0;
 
 function toggleMechanicalBrake() { if ( game.state !== "running" &&
 game.state !== "paused" ) { return; }
+    if (game.safetyLock && game.brakeEngaged) return;
 
     game.brakeEngaged = !game.brakeEngaged;
 
@@ -2365,8 +2592,7 @@ function drawMechanicalControlPanel() { ctx.save();
     for (let i = 0; i < CONFIG.powerLevels.length; i++) {
         const barX = x + 12 + i * 28;
         const active = i <= game.powerLevel;
-
-        ctx.fillStyle = active ? "#d8ad5d" : "#34434a";
+                ctx.fillStyle = active ? "#d8ad5d" : "#34434a";
         ctx.fillRect(barX, y + 75, 21, 7);
 
         ctx.strokeStyle = "#9d8257";
@@ -2766,7 +2992,7 @@ getBargeMovement(barge);
         barge,
         x,
         y,
-        movement.movement
+                movement.movement
     );
 
     const hullGradient = ctx.createLinearGradient(
@@ -3166,7 +3392,7 @@ function drawDecorations() { for (let i = 0; i < 3; i++) { const x =
         ctx.lineTo(x + 82, y + 19);
         ctx.lineTo(x + 18, y + 19);
         ctx.closePath();
-        ctx.fill();
+                ctx.fill();
 
         ctx.strokeStyle = "#d0b27c";
         ctx.lineWidth = 3;
@@ -3198,6 +3424,70 @@ function drawDecorations() { for (let i = 0; i < 3; i++) { const x =
         "center"
     );
 
+}
+
+/* =========================================
+   PREMIUM ATMOSPHERE - CINEMATIC HARBOR
+========================================= */
+
+function drawAtmosphere() {
+    const t = game.elapsedTime;
+    ctx.save();
+
+    // Soft moving sun rays over the distant harbor.
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    ctx.globalAlpha = 0.075;
+    for (let i = 0; i < 4; i++) {
+        const drift = Math.sin(t * 0.12 + i * 1.7) * 24;
+        const ray = ctx.createLinearGradient(650 + i * 55 + drift, 70, 500 + i * 80, 330);
+        ray.addColorStop(0, "rgba(255, 224, 164, 0.42)");
+        ray.addColorStop(1, "rgba(255, 224, 164, 0)");
+        ctx.fillStyle = ray;
+        ctx.beginPath();
+        ctx.moveTo(650 + i * 55 + drift, 70);
+        ctx.lineTo(700 + i * 75, 70);
+        ctx.lineTo(540 + i * 90, 330);
+        ctx.lineTo(480 + i * 75, 330);
+        ctx.closePath();
+        ctx.fill();
+    }
+    ctx.restore();
+
+    // Subtle animated mist along the skyline and waterline.
+    const mist = ctx.createLinearGradient(0, 240, 0, 355);
+    mist.addColorStop(0, "rgba(213, 205, 180, 0)");
+    mist.addColorStop(0.55, "rgba(213, 205, 180, 0.055)");
+    mist.addColorStop(1, "rgba(213, 205, 180, 0)");
+    ctx.fillStyle = mist;
+    ctx.fillRect(0, 235, GAME_WIDTH, 125);
+
+    // Floating harbor motes, anchored to time for smooth frame-to-frame motion.
+    for (let i = 0; i < 22; i++) {
+        const x = (i * 173 + Math.sin(t * 0.18 + i) * 18 + t * (3 + i % 3)) % GAME_WIDTH;
+        const y = 120 + ((i * 47 + Math.sin(t * 0.32 + i * 2) * 13) % 270);
+        const pulse = 0.18 + (0.5 + 0.5 * Math.sin(t * 1.3 + i)) * 0.28;
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = i % 4 === 0 ? "#f3d58a" : "#d8e2dc";
+        ctx.beginPath();
+        ctx.arc(x, y, i % 5 === 0 ? 1.6 : 0.85, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Warm edge lighting and a restrained cinematic vignette.
+    const vignette = ctx.createRadialGradient(500, 270, 170, 500, 280, 650);
+    vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
+    vignette.addColorStop(0.72, "rgba(4, 10, 15, 0.07)");
+    vignette.addColorStop(1, "rgba(3, 8, 13, 0.34)");
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+    // Fine inset brass frame.
+    ctx.strokeStyle = "rgba(224, 190, 125, 0.24)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(5.5, 5.5, GAME_WIDTH - 11, GAME_HEIGHT - 11);
+    ctx.restore();
 }
 
 /* ========================================= 22. COMPLETE SCENE
@@ -3238,10 +3528,13 @@ function render() { ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     drawCargoBarges();
 
     drawDecorations();
+    drawAtmosphere();
 
     drawMaintenancePanel();
+    drawSafetyInterlockPanel();
     drawOperationalPanel();
     drawHaulPrompt();
+    drawEmergencyBanner();
     drawMissionBanner();
 
 }
@@ -3260,7 +3553,20 @@ String(game.score).padStart(4, "0");
     $("barges").textContent =
         `${String(game.bargesDelivered).padStart(2, "0")} / ${CONFIG.targetBarges}`;
 
+    const progressPercent = Math.round((game.bargesDelivered / CONFIG.targetBarges) * 100);
+    const progressText = $("progressText");
+    const progressBar = $("progressBar");
+    if (progressText) progressText.textContent = `${progressPercent}%`;
+    if (progressBar) progressBar.style.width = `${progressPercent}%`;
+
+    const currentStatus = $("currentStatus");
+    if (currentStatus) currentStatus.textContent = game.weatherSeverity > 0.72 ? "ROUGH" : game.weatherSeverity > 0.48 ? "SHIFTING" : "STABLE";
+
+    const springStatus = $("springStatus");
+    if (springStatus) springStatus.textContent = game.flywheelSpeed > 0.72 ? "CHARGED" : game.flywheelSpeed > 0.18 ? "BUILDING" : "NORMAL";
+
     $("capstanStatus").textContent =
+        game.safetyLock ? "SAFETY LOCK" :
         game.state === "running" ? (game.hauling ? "HAULING" : "ACTIVE") : game.state.toUpperCase();
 
     let chainStatus = "READY";
@@ -3442,6 +3748,11 @@ game.elapsedTime = 0; game.deltaTime = 0; game.lastFrame = 0; game.fps =
     game.maintenanceCount = 0;
     game.maintenanceFlash = 0;
     game.maintenanceMessage = "MACHINE OPTIMAL";
+    game.emergencyActive = false;
+    game.safetyLock = false;
+    game.emergencyReason = "";
+    game.emergencyCount = 0;
+    game.safetyFlash = 0;
     barges.forEach((barge) => { barge.delivered = false; });
 
     harbor.waterOffset = 0;
@@ -3462,6 +3773,19 @@ game.elapsedTime = 0; game.deltaTime = 0; game.lastFrame = 0; game.fps =
     harbor.ratchetAngle = 0;
     harbor.pawlAngle = 0;
     harbor.ratchetLock = 1;
+    harbor.ratchetDirection = 1;
+    harbor.ratchetPulse = 0;
+
+    // Commit 12: Reset brake animation.
+    harbor.brakeLeverAngle = 0;
+    harbor.brakePressure = 0;
+    harbor.brakePulse = 0;
+
+    // Commit 13: Reset throttle animation.
+    harbor.controlLeverAngle = 0;
+    harbor.tensionPulse = 0;
+    harbor.windOffset = 0;
+        harbor.ratchetLock = 1;
     harbor.ratchetDirection = 1;
     harbor.ratchetPulse = 0;
 
@@ -3517,14 +3841,10 @@ function update(deltaTime) { if (game.state !== "running") return;
     // Final systems: changing harbor weather and anchor load.
     updateWeather(deltaTime);
     updateMechanicalWear(deltaTime);
-    if (game.machineCondition <= 0) {
-        game.hauling = false;
-        game.state = "failed";
-        if (startOverlay) startOverlay.classList.remove("hidden");
-        startBtn.textContent = "RESTART MISSION";
-        updateHUD();
-        return;
+    if (game.machineCondition <= 0 && !game.safetyLock) {
+        triggerEmergencyStop("MECHANICAL CONDITION CRITICAL");
     }
+    updateSafetyInterlock(deltaTime);
 
     // Water and environment.
     harbor.waterOffset +=
@@ -3541,6 +3861,7 @@ function update(deltaTime) { if (game.state !== "running") return;
 
     // Update dynamic anchor load before calculating transmitted torque.
     updateAnchorLoad(deltaTime);
+    updateSafetyInterlock(deltaTime);
 
     // Power, brake, clutch, flywheel and anchor load jointly control torque.
     const mechanicalMultiplier = getMechanicalMultiplier();
@@ -3724,6 +4045,19 @@ document.addEventListener("keydown", (event) => { if (event.code ===
         performMaintenance();
     }
 
+    // Commit 18: emergency stop and safety interlock reset.
+    if (event.code === "KeyX") {
+        if (event.repeat) return;
+        if (game.state === "running" || game.state === "paused") {
+            triggerEmergencyStop("MANUAL EMERGENCY STOP");
+        }
+    }
+
+    if (event.code === "KeyR") {
+        if (event.repeat) return;
+        resetSafetyInterlock();
+    }
+
     // Final systems: start or stop the cargo hauling operation.
     if (event.code === "KeyE") {
         if (event.repeat) return;
@@ -3757,6 +4091,8 @@ function initializeGame() { updateHUD(); render();
     console.log("Dynamic Harbor Weather System Loaded");
     console.log("Mission Scoring & Completion System Loaded");
     console.log("Commit 17: Mechanical Wear & Maintenance System Loaded");
+    console.log("Commit 18: Emergency Safety Interlock System Loaded");
+    console.log("Controls: X = Emergency Stop, R = Safety Reset");
     console.log("Controls: M = Service (Power STOP, Brake ON, Clutch OPEN)");
     console.log("Controls: E = Haul / Stop, B = Brake, C = Clutch");
     console.log("Power Levels:", CONFIG.powerLevels.length);
