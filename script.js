@@ -1,8 +1,3 @@
-/* =========================================
-   G1040 - HOROLOGY CAPSTAN
-   FINAL COMPLETE GAME BUILD
-========================================= */
-
 /* ========================================= 1. DOM ELEMENTS
 ========================================= */
 
@@ -35,7 +30,7 @@ ctx.lineCap = "round"; ctx.lineJoin = "round";
 /* ========================================= 3. GAME STATE
 ========================================= */
 
-const game = { state: "ready", score: 0, elapsedTime: 0, deltaTime: 0,
+const game = { state: "ready", level: 1, score: 0, elapsedTime: 0, deltaTime: 0,
 lastFrame: 0, fps: 0, frameCount: 0, fpsTimer: 0, soundEnabled: true,
 
     // Commit 12: Mechanical brake.
@@ -159,6 +154,21 @@ const CONFIG = { duration: 150, targetBarges: 3,
     wornTorquePenalty: 0.42
 
 };
+
+
+/* =========================================
+   CAMPAIGN LEVEL PROFILES
+========================================= */
+const LEVEL_PROFILES = {
+    1: { duration: 150, targetBarges: 3, weatherCycleSpeed: 0.105, haulRate: 0.30, overloadLimit: 96, overloadRecovery: 78, weatherBase: 0.35, requiredPower: 1 },
+    2: { duration: 185, targetBarges: 3, weatherCycleSpeed: 0.16, haulRate: 0.24, overloadLimit: 90, overloadRecovery: 73, weatherBase: 0.55, requiredPower: 2 }
+};
+
+function applyLevelSettings() {
+    const profile = LEVEL_PROFILES[game.level] || LEVEL_PROFILES[1];
+    Object.assign(CONFIG, profile);
+    game.weatherSeverity = profile.weatherBase;
+}
 
 /* ========================================= 5. HARBOR ENVIRONMENT
 ========================================= */
@@ -496,84 +506,6 @@ function drawFlywheel() {
     ctx.fillStyle = speed > 0.55 ? "#78b98a" : "#d6a84f";
     ctx.fillRect(x - 43, y + 86, 86 * speed, 4);
 }
-    const x = 845;
-    const y = 365;
-    const radius = 39;
-    const speed = game.flywheelSpeed;
-
-    ctx.save();
-    ctx.fillStyle = "rgba(5, 12, 17, 0.34)";
-    ctx.beginPath();
-    ctx.ellipse(x + 3, y + 34, 52, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const mount = ctx.createLinearGradient(x, y + 23, x, y + 39);
-    mount.addColorStop(0, "#d4b477");
-    mount.addColorStop(1, "#443326");
-    ctx.fillStyle = mount;
-    ctx.fillRect(x - 43, y + 22, 86, 14);
-    ctx.strokeStyle = "#e0c184";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(x - 43, y + 22, 86, 14);
-
-    ctx.translate(x, y);
-    ctx.rotate(harbor.flywheelAngle);
-
-    const rim = ctx.createRadialGradient(-10, -12, 5, 0, 0, radius);
-    rim.addColorStop(0, "#e8ce91");
-    rim.addColorStop(0.48, "#a77c43");
-    rim.addColorStop(0.82, "#4a3a2d");
-    rim.addColorStop(1, "#d0ad69");
-    ctx.fillStyle = rim;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#e8cb8c";
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    ctx.strokeStyle = "#d2b477";
-    ctx.lineWidth = 7;
-    ctx.lineCap = "round";
-    for (let i = 0; i < 6; i++) {
-        const angle = i * Math.PI / 3;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(angle) * 10, Math.sin(angle) * 10);
-        ctx.lineTo(Math.cos(angle) * 30, Math.sin(angle) * 30);
-        ctx.stroke();
-    }
-
-    const hub = ctx.createRadialGradient(-4, -4, 1, 0, 0, 13);
-    hub.addColorStop(0, "#f5dfa8");
-    hub.addColorStop(0.55, "#b88b4c");
-    hub.addColorStop(1, "#43352a");
-    ctx.fillStyle = hub;
-    ctx.beginPath();
-    ctx.arc(0, 0, 13, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#f0d18b";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.restore();
-
-    ctx.fillStyle = "rgba(17, 28, 34, 0.92)";
-    ctx.fillRect(x - 52, y + 47, 104, 34);
-    ctx.strokeStyle = "#b99355";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(x - 52, y + 47, 104, 34);
-    ctx.textAlign = "center";
-    ctx.font = "700 9px Rajdhani, sans-serif";
-    ctx.fillStyle = "#e8c989";
-    ctx.fillText("FLYWHEEL ENERGY", x, y + 59);
-    ctx.font = "700 11px Rajdhani, sans-serif";
-    ctx.fillStyle = speed > 0.55 ? "#8fd0a0" : "#e5c17b";
-    ctx.fillText(`${game.flywheelEnergy}%  •  ${Math.round(speed * 100)}% SPEED`, x, y + 73);
-
-    ctx.fillStyle = "#26383d";
-    ctx.fillRect(x - 43, y + 86, 86, 4);
-    ctx.fillStyle = speed > 0.55 ? "#78b98a" : "#d6a84f";
-    ctx.fillRect(x - 43, y + 86, 86 * speed, 4);
-}
 
 /* =========================================
    FINAL SYSTEMS 16–20 - INTEGRATED GAMEPLAY
@@ -611,7 +543,8 @@ function updateAnchorLoad(deltaTime) {
 function updateWeather(deltaTime) {
     const cycle = 0.5 + 0.5 * Math.sin(game.elapsedTime * CONFIG.weatherCycleSpeed);
     const gust = 0.5 + 0.5 * Math.sin(game.elapsedTime * 0.31 + 1.4);
-    game.weatherSeverity = clamp(0.18 + cycle * 0.48 + gust * 0.22, 0.12, 0.92);
+    const base = LEVEL_PROFILES[game.level].weatherBase;
+    game.weatherSeverity = clamp(base + cycle * 0.22 + gust * 0.16, 0.12, 0.96);
     harbor.windOffset += (0.35 + game.weatherSeverity) * deltaTime;
 }
 
@@ -888,7 +821,7 @@ function startHauling() {
         return;
     }
 
-    if (game.brakeEngaged || !game.clutchEngaged || game.powerLevel < CONFIG.haulRequiredPower) {
+    if (game.brakeEngaged || !game.clutchEngaged || game.powerLevel < CONFIG.requiredPower) {
         return;
     }
 
@@ -905,7 +838,7 @@ function updateHauling(deltaTime, mechanicalMultiplier) {
         return;
     }
 
-    if (game.brakeEngaged || !game.clutchEngaged || game.powerLevel < CONFIG.haulRequiredPower) {
+    if (game.brakeEngaged || !game.clutchEngaged || game.powerLevel < CONFIG.requiredPower) {
         game.hauling = false;
         return;
     }
@@ -935,6 +868,11 @@ function updateHauling(deltaTime, mechanicalMultiplier) {
             game.state = "complete";
             game.brakeEngaged = true;
             game.hauling = false;
+            if (game.level === 1) {
+                setMissionOverlay("SECTOR 01 COMPLETE", "HARBOR <em>SECURED.</em>", `All cargo barges delivered. Score: ${game.score}. The advanced harbor sector is now unlocked.`, "UNLOCK LEVEL 02", "CAMPAIGN PROGRESS • 1 / 2");
+            } else {
+                setMissionOverlay("CAMPAIGN COMPLETE", "MASTER OF THE <em>HARBOR.</em>", `Both sectors secured. Final score: ${game.score}. Excellent mechanical operation.`, "PLAY AGAIN", "G1040 • ALL SECTORS COMPLETE");
+            }
         }
     }
 }
@@ -3548,7 +3486,9 @@ String(game.score).padStart(4, "0");
     $("timer").textContent =
         formatTime(game.elapsedTime);
 
-    $("level").textContent = "01";
+    $("level").textContent = String(game.level).padStart(2, "0");
+    const missionBadge = $("missionBadge");
+    if (missionBadge) missionBadge.textContent = String(game.level).padStart(2, "0");
 
     $("barges").textContent =
         `${String(game.bargesDelivered).padStart(2, "0")} / ${CONFIG.targetBarges}`;
@@ -3655,6 +3595,33 @@ String(game.score).padStart(4, "0");
 
 }
 
+function setMissionOverlay(kicker, title, description, buttonLabel, hint) {
+    const kickerEl = $("overlayKicker");
+    const titleEl = $("overlayTitle");
+    const descriptionEl = $("overlayDescription");
+    const hintEl = $("overlayHint");
+    if (kickerEl) kickerEl.textContent = kicker;
+    if (titleEl) titleEl.innerHTML = title;
+    if (descriptionEl) descriptionEl.textContent = description;
+    if (hintEl) hintEl.textContent = hint;
+    startBtn.innerHTML = `<span>▶</span> ${buttonLabel}`;
+    startOverlay.classList.remove("hidden");
+    pauseOverlay.classList.add("hidden");
+}
+
+function advanceCampaign() {
+    if (game.level < 2) {
+        game.level++;
+        applyLevelSettings();
+        restartGame();
+        setMissionOverlay("G1040 • HARBOR AUTHORITY", "SECTOR 02<br><em>HIGH TIDE.</em>", "The second harbor sector brings stronger currents and a tighter operating envelope. Manage power, tension and machine condition carefully.", "START LEVEL 02", "LEVEL 02 • ADVANCED OPERATIONS");
+    } else {
+        game.level = 1;
+        applyLevelSettings();
+        restartGame();
+    }
+}
+
 /* ========================================= 24. START GAME
 ========================================= */
 
@@ -3715,7 +3682,7 @@ function resumeGame() { if (game.state !== "paused") return;
 /* ========================================= 27. RESTART GAME
 ========================================= */
 
-function restartGame() { game.state = "ready"; game.score = 0;
+function restartGame() { applyLevelSettings(); game.state = "ready"; game.score = 0;
 game.elapsedTime = 0; game.deltaTime = 0; game.lastFrame = 0; game.fps =
 0; game.frameCount = 0; game.fpsTimer = 0;
 
@@ -3785,19 +3752,6 @@ game.elapsedTime = 0; game.deltaTime = 0; game.lastFrame = 0; game.fps =
     harbor.controlLeverAngle = 0;
     harbor.tensionPulse = 0;
     harbor.windOffset = 0;
-        harbor.ratchetLock = 1;
-    harbor.ratchetDirection = 1;
-    harbor.ratchetPulse = 0;
-
-    // Commit 12: Reset brake animation.
-    harbor.brakeLeverAngle = 0;
-    harbor.brakePressure = 0;
-    harbor.brakePulse = 0;
-
-    // Commit 13: Reset throttle animation.
-    harbor.controlLeverAngle = 0;
-    harbor.tensionPulse = 0;
-    harbor.windOffset = 0;
 
     if (startOverlay) {
         startOverlay.classList.remove("hidden");
@@ -3808,7 +3762,13 @@ game.elapsedTime = 0; game.deltaTime = 0; game.lastFrame = 0; game.fps =
     }
 
     pauseBtn.textContent = "⏸ PAUSE";
-    startBtn.textContent = "START MISSION";
+    setMissionOverlay(
+        game.level === 1 ? "G1040 • HARBOR AUTHORITY" : "G1040 • ADVANCED HARBOR AUTHORITY",
+        game.level === 1 ? "THE MACHINERY<br><em>AWAITS.</em>" : "SECTOR 02<br><em>HIGH TIDE.</em>",
+        game.level === 1 ? "Bring the clockwork harbor to life. Check your systems, manage the load and deliver every barge safely." : "Stronger currents and a tighter operating envelope await. Balance the machinery and deliver every barge safely.",
+        game.level === 1 ? "START MISSION" : "START LEVEL 02",
+        game.level === 1 ? "PRESS ENTER TO BEGIN" : "LEVEL 02 • ADVANCED OPERATIONS"
+    );
 
     updateHUD();
     render();
@@ -3919,8 +3879,7 @@ function update(deltaTime) { if (game.state !== "running") return;
         game.hauling = false;
         game.brakeEngaged = true;
 
-        if (startOverlay) startOverlay.classList.remove("hidden");
-        startBtn.textContent = "RESTART MISSION";
+        setMissionOverlay("MISSION FAILED", "TIME <em>EXPIRED.</em>", "The delivery window has closed. Review your power, brake and chain tension, then try the sector again.", "RETRY SECTOR", "MISSION WINDOW CLOSED");
     }
 
     updateHUD();
@@ -3965,7 +3924,15 @@ performance.now();
 ========================================= */
 
 startBtn.addEventListener("click", () => {
-    if (game.state === "complete" || game.state === "failed") restartGame();
+    if (game.state === "complete" && game.level === 1) {
+        advanceCampaign();
+    } else if (game.state === "complete" && game.level === 2) {
+        game.level = 1;
+        applyLevelSettings();
+        restartGame();
+    } else if (game.state === "failed") {
+        restartGame();
+    }
     if (game.state === "ready") startGame();
 });
 
@@ -3975,6 +3942,27 @@ pauseBtn.addEventListener("click", () => { if (game.state === "running")
 resumeBtn.addEventListener("click", resumeGame);
 restartBtn.addEventListener("click", restartGame);
 soundBtn.addEventListener("click", toggleSound);
+
+canvas.addEventListener("click", (event) => {
+    if (game.state !== "running") return;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = GAME_WIDTH / rect.width;
+    const scaleY = GAME_HEIGHT / rect.height;
+    const px = (event.clientX - rect.left) * scaleX;
+    const py = (event.clientY - rect.top) * scaleY;
+    const hit = barges.findIndex((barge) => {
+        if (barge.delivered) return false;
+        const movement = getBargeMovement(barge);
+        const bx = movement.x;
+        const by = movement.y;
+        return px >= bx - 15 && px <= bx + barge.width + 15 && py >= by - 70 && py <= by + 18;
+    });
+    if (hit >= 0) {
+        game.selectedBargeIndex = hit;
+        game.hauling = false;
+        updateHUD();
+    }
+});
 
 /* ========================================= 32. KEYBOARD CONTROLS
 ========================================= */
@@ -3991,17 +3979,10 @@ document.addEventListener("keydown", (event) => { if (event.code ===
         }
     }
 
-    if (
-        event.code === "Enter" &&
-        game.state === "ready"
-    ) {
-        if (event.repeat) return;
-
-        if (game.elapsedTime >= CONFIG.duration) {
-            restartGame();
+    if (event.code === "Enter" && !event.repeat) {
+        if (game.state === "ready" || game.state === "complete" || game.state === "failed") {
+            startBtn.click();
         }
-
-        startGame();
     }
 
     // Commit 14: Engage or release the mechanical clutch.
@@ -4104,4 +4085,5 @@ function initializeGame() { updateHUD(); render();
 }
 
 // Start the engine.
+applyLevelSettings();
 initializeGame();

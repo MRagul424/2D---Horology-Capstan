@@ -246,3 +246,14 @@ body::before {
     *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
+
+
+/* FINAL POLISH — responsive mission overlays and interaction feedback */
+.primary-btn { cursor: pointer; transition: transform .2s ease, box-shadow .2s ease, filter .2s ease; }
+.primary-btn:hover { transform: translateY(-2px); filter: brightness(1.12); box-shadow: 0 10px 28px rgba(201,154,75,.22); }
+.control-btn { cursor: pointer; transition: transform .18s ease, border-color .18s ease, background .18s ease; }
+.control-btn:hover { transform: translateY(-2px); border-color: rgba(240,211,148,.65); }
+.canvas-wrapper { touch-action: manipulation; }
+#gameCanvas { cursor: crosshair; }
+.overlay-content h2 { text-wrap: balance; }
+@media (max-width: 620px) { .canvas-wrapper { border-radius: 5px; } }

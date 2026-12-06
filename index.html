@@ -25,7 +25,7 @@
                     <p class="brand-subtitle">G1040 <span>•</span> MECHANICAL HARBOR OPERATIONS</p>
                 </div>
             </div>
-            <div class="header-status"><span class="status-dot"></span><span>SYSTEM READY</span><small>01 / 01</small></div>
+            <div class="header-status"><span class="status-dot"></span><span>SYSTEM READY</span><small>01 / 02</small></div>
         </header>
 
         <section class="mission-heading">
@@ -34,7 +34,7 @@
                 <h2>Master the <em>Mechanics.</em></h2>
                 <p class="mission-description">Command the capstan, balance chain tension and guide heavy cargo through a living harbor.</p>
             </div>
-            <div class="mission-badge"><span>MISSION</span><strong>01</strong><small>HARBOR DUTY</small></div>
+            <div class="mission-badge"><span>MISSION</span><strong id="missionBadge">01</strong><small>HARBOR DUTY</small></div>
         </section>
 
         <section class="game-hud" aria-label="Mission statistics">
@@ -58,11 +58,11 @@
                         <div class="canvas-overlay" id="startOverlay">
                             <div class="overlay-content">
                                 <div class="overlay-emblem"><span>⚙</span></div>
-                                <p class="overlay-kicker">G1040 • HARBOR AUTHORITY</p>
-                                <h2>THE MACHINERY<br><em>AWAITS.</em></h2>
-                                <p>Bring the clockwork harbor to life. Check your systems, manage the load and deliver every barge safely.</p>
+                                <p class="overlay-kicker" id="overlayKicker">G1040 • HARBOR AUTHORITY</p>
+                                <h2 id="overlayTitle">THE MACHINERY<br><em>AWAITS.</em></h2>
+                                <p id="overlayDescription">Bring the clockwork harbor to life. Check your systems, manage the load and deliver every barge safely.</p>
                                 <button id="startBtn" class="primary-btn"><span>▶</span> START MISSION</button>
-                                <small class="overlay-hint">PRESS ENTER TO BEGIN</small>
+                                <small class="overlay-hint" id="overlayHint">PRESS ENTER TO BEGIN</small>
                             </div>
                         </div>
                         <div class="canvas-overlay hidden" id="pauseOverlay">
@@ -90,7 +90,7 @@
                 <section class="side-card objective-card">
                     <div class="card-heading"><span class="card-index">01</span><h3>MISSION OBJECTIVE</h3></div>
                     <div class="objective-art">⚓</div>
-                    <p>Operate the capstan mechanism and safely transport all three cargo barges to their destination.</p>
+                    <p>Operate the capstan mechanism and safely transport all three cargo barges. Complete both harbor sectors to finish the campaign.</p>
                     <div class="objective-progress"><div class="progress-heading"><span>DELIVERY PROGRESS</span><strong id="progressText">0%</strong></div><div class="progress-track"><div id="progressBar"></div></div></div>
                 </section>
 
@@ -119,6 +119,7 @@
                         <li><span>B</span> Toggle mechanical brake</li>
                         <li><span>C</span> Engage / release clutch</li>
                         <li><span>E</span> Start / stop hauling</li>
+                        <li><span>CLICK</span> Select a cargo barge</li>
                         <li><span>M</span> Service machine safely</li>
                         <li><span>X</span> Emergency stop</li>
                         <li><span>R</span> Reset safety interlock</li>
