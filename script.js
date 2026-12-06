@@ -62,7 +62,13 @@ lastFrame: 0, fps: 0, frameCount: 0, fpsTimer: 0, soundEnabled: true,
     bargesDelivered: 0,
     missionBonus: 0,
     overload: false,
-    bestTension: 0
+    bestTension: 0,
+
+    // Commit 17: Mechanical wear and maintenance.
+    machineCondition: 100,
+    maintenanceCount: 0,
+    maintenanceFlash: 0,
+    maintenanceMessage: "MACHINE OPTIMAL"
 
 };
 
@@ -133,7 +139,17 @@ const CONFIG = { duration: 150, targetBarges: 3,
     haulRequiredPower: 1,
     bargeDeliveryScore: 100,
     missionTimeBonus: 2,
-    weatherCycleSpeed: 0.105
+    weatherCycleSpeed: 0.105,
+
+    // Commit 17: Wear and maintenance tuning.
+    wearBaseRate: 0.018,
+    wearPowerRate: 0.045,
+    wearLoadRate: 0.035,
+    wearWeatherRate: 0.018,
+    wearHaulingRate: 0.055,
+    maintenanceRecovery: 42,
+    maintenanceMinimumCondition: 65,
+    wornTorquePenalty: 0.42
 
 };
 
@@ -354,7 +370,7 @@ getPowerSettings().multiplier;
     const transmittedPower = Math.max(powerMultiplier, flywheelAssist);
     const loadPenalty = 1 - clamp(game.chainTension / 190, 0, 0.42);
 
-    return transmittedPower * brakeMultiplier * clutchMultiplier * loadPenalty;
+    return transmittedPower * brakeMultiplier * clutchMultiplier * loadPenalty * getWearMultiplier();
 
 }
 
@@ -506,6 +522,127 @@ function updateWeather(deltaTime) {
     const gust = 0.5 + 0.5 * Math.sin(game.elapsedTime * 0.31 + 1.4);
     game.weatherSeverity = clamp(0.18 + cycle * 0.48 + gust * 0.22, 0.12, 0.92);
     harbor.windOffset += (0.35 + game.weatherSeverity) * deltaTime;
+}
+
+/* =========================================
+   COMMIT 17 - MECHANICAL WEAR & MAINTENANCE
+========================================= */
+
+function updateMechanicalWear(deltaTime) {
+    if (game.state !== "running") return;
+
+    const powerStress = getPowerSettings().multiplier;
+    const loadStress = clamp(game.chainTension / 100, 0, 1);
+    const weatherStress = clamp(game.weatherSeverity, 0, 1);
+    const haulingStress = game.hauling ? 1 : 0;
+
+    const wearRate = CONFIG.wearBaseRate
+        + powerStress * CONFIG.wearPowerRate
+        + loadStress * CONFIG.wearLoadRate
+        + weatherStress * CONFIG.wearWeatherRate
+        + haulingStress * CONFIG.wearHaulingRate;
+
+    // A fully stopped, braked and disengaged machine does not accumulate wear.
+    const safelyStopped = game.powerLevel === 0 && game.brakeEngaged && !game.clutchEngaged;
+    if (!safelyStopped) {
+        game.machineCondition = clamp(
+            game.machineCondition - wearRate * deltaTime,
+            0,
+            100
+        );
+    }
+
+    game.maintenanceFlash = Math.max(0, game.maintenanceFlash - deltaTime);
+
+    if (game.machineCondition <= 0) {
+        game.hauling = false;
+        game.brakeEngaged = true;
+        game.powerLevel = 0;
+        game.maintenanceMessage = "MACHINE FAILURE - SERVICE REQUIRED";
+    } else if (game.machineCondition < CONFIG.maintenanceMinimumCondition) {
+        game.maintenanceMessage = "WARNING - MAINTENANCE REQUIRED";
+    } else if (game.machineCondition < 85) {
+        game.maintenanceMessage = "MACHINE WEAR DETECTED";
+    } else {
+        game.maintenanceMessage = "MACHINE OPTIMAL";
+    }
+}
+
+function performMaintenance() {
+    if (game.state !== "running" && game.state !== "paused") return;
+
+    const safelyStopped = game.powerLevel === 0 && game.brakeEngaged && !game.clutchEngaged;
+    if (!safelyStopped) {
+        game.maintenanceMessage = "STOP + BRAKE + OPEN CLUTCH TO SERVICE";
+        game.maintenanceFlash = 2.5;
+        updateHUD();
+        return;
+    }
+
+    if (game.machineCondition >= 99.5) {
+        game.maintenanceMessage = "NO MAINTENANCE NEEDED";
+        game.maintenanceFlash = 2;
+        updateHUD();
+        return;
+    }
+
+    game.machineCondition = clamp(
+        game.machineCondition + CONFIG.maintenanceRecovery,
+        0,
+        100
+    );
+    game.maintenanceCount++;
+    game.maintenanceMessage = `SERVICE COMPLETE - ${game.maintenanceCount} VISITS`;
+    game.maintenanceFlash = 3;
+    updateHUD();
+}
+
+function getWearMultiplier() {
+    const wear = 1 - game.machineCondition / 100;
+    return 1 - wear * CONFIG.wornTorquePenalty;
+}
+
+function drawMaintenancePanel() {
+    const x = 18;
+    const y = 18;
+    const w = 220;
+    const h = 92;
+    const condition = game.machineCondition;
+    const color = condition < 35 ? "#df7867" : condition < 65 ? "#d6a84f" : "#8fc49a";
+
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 17, 23, 0.88)";
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.7;
+    ctx.strokeRect(x, y, w, h);
+
+    ctx.textAlign = "left";
+    ctx.font = "700 12px Rajdhani, sans-serif";
+    ctx.fillStyle = "#f0d18b";
+    ctx.fillText("MECHANICAL CONDITION", x + 10, y + 17);
+
+    ctx.font = "700 17px Rajdhani, sans-serif";
+    ctx.fillStyle = color;
+    ctx.fillText(`${Math.round(condition)}%`, x + 10, y + 41);
+
+    ctx.fillStyle = "#29383d";
+    ctx.fillRect(x + 62, y + 29, 145, 9);
+    ctx.fillStyle = color;
+    ctx.fillRect(x + 62, y + 29, 145 * condition / 100, 9);
+
+    ctx.font = "600 9px Rajdhani, sans-serif";
+    ctx.fillStyle = "#d8c69d";
+    const status = condition < 35 ? "CRITICAL" : condition < 65 ? "SERVICE SOON" : condition < 85 ? "WORN" : "HEALTHY";
+    ctx.fillText(status, x + 62, y + 49);
+    ctx.fillText("M  •  SERVICE (STOP + BRAKE + CLUTCH OPEN)", x + 10, y + 70);
+
+    if (game.maintenanceFlash > 0) {
+        ctx.fillStyle = "#f0d18b";
+        ctx.font = "700 9px Rajdhani, sans-serif";
+        ctx.fillText(game.maintenanceMessage, x + 10, y + 84);
+    }
+    ctx.restore();
 }
 
 function startHauling() {
@@ -3102,6 +3239,7 @@ function render() { ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
     drawDecorations();
 
+    drawMaintenancePanel();
     drawOperationalPanel();
     drawHaulPrompt();
     drawMissionBanner();
@@ -3190,6 +3328,9 @@ String(game.score).padStart(4, "0");
         : game.hauling
             ? `${Math.round(game.haulProgress * 100)}%`
             : "STANDBY";
+
+    const conditionStatus = $("conditionStatus");
+    if (conditionStatus) conditionStatus.textContent = `${Math.round(game.machineCondition)}%`;
 
     const engineStatus = $("engineStatus");
 
@@ -3297,6 +3438,10 @@ game.elapsedTime = 0; game.deltaTime = 0; game.lastFrame = 0; game.fps =
     game.missionBonus = 0;
     game.overload = false;
     game.bestTension = 0;
+    game.machineCondition = 100;
+    game.maintenanceCount = 0;
+    game.maintenanceFlash = 0;
+    game.maintenanceMessage = "MACHINE OPTIMAL";
     barges.forEach((barge) => { barge.delivered = false; });
 
     harbor.waterOffset = 0;
@@ -3371,6 +3516,15 @@ function update(deltaTime) { if (game.state !== "running") return;
 
     // Final systems: changing harbor weather and anchor load.
     updateWeather(deltaTime);
+    updateMechanicalWear(deltaTime);
+    if (game.machineCondition <= 0) {
+        game.hauling = false;
+        game.state = "failed";
+        if (startOverlay) startOverlay.classList.remove("hidden");
+        startBtn.textContent = "RESTART MISSION";
+        updateHUD();
+        return;
+    }
 
     // Water and environment.
     harbor.waterOffset +=
@@ -3564,6 +3718,12 @@ document.addEventListener("keydown", (event) => { if (event.code ===
         decreasePower();
     }
 
+    // Commit 17: service the machinery after safely stopping it.
+    if (event.code === "KeyM") {
+        if (event.repeat) return;
+        performMaintenance();
+    }
+
     // Final systems: start or stop the cargo hauling operation.
     if (event.code === "KeyE") {
         if (event.repeat) return;
@@ -3596,6 +3756,8 @@ function initializeGame() { updateHUD(); render();
     console.log("Cargo Hauling & Delivery Objectives Loaded");
     console.log("Dynamic Harbor Weather System Loaded");
     console.log("Mission Scoring & Completion System Loaded");
+    console.log("Commit 17: Mechanical Wear & Maintenance System Loaded");
+    console.log("Controls: M = Service (Power STOP, Brake ON, Clutch OPEN)");
     console.log("Controls: E = Haul / Stop, B = Brake, C = Clutch");
     console.log("Power Levels:", CONFIG.powerLevels.length);
     console.log("Water Current System Loaded");
