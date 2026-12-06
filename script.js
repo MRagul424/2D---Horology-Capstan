@@ -1,5 +1,6 @@
-/* ========================================= G1040 - HOROLOGY CAPSTAN
-COMMIT 15 - FLYWHEEL ENERGY STORAGE & MOMENTUM SYSTEM
+/* =========================================
+   G1040 - HOROLOGY CAPSTAN
+   FINAL COMPLETE GAME BUILD
 ========================================= */
 
 /* ========================================= 1. DOM ELEMENTS
@@ -45,7 +46,23 @@ lastFrame: 0, fps: 0, frameCount: 0, fpsTimer: 0, soundEnabled: true,
 
     // Commit 14: Mechanical clutch and torque transmission.
     clutchEngaged: true,
-    clutchEngagement: 1
+    clutchEngagement: 1,
+
+    // Commit 15: Flywheel state (initialized before the first render).
+    flywheelSpeed: 0,
+    flywheelEnergy: 0,
+
+    // Final systems: anchor load, cargo handling, weather and mission state.
+    anchorLoad: 0,
+    chainTension: 0,
+    weatherSeverity: 0.35,
+    hauling: false,
+    haulProgress: 0,
+    selectedBargeIndex: 0,
+    bargesDelivered: 0,
+    missionBonus: 0,
+    overload: false,
+    bestTension: 0
 
 };
 
@@ -94,7 +111,29 @@ const CONFIG = { duration: 150, targetBarges: 3,
     controlLeverSpeed: 6,
 
     // Commit 14: Smooth clutch engagement response.
-    clutchResponseSpeed: 3.5
+    clutchResponseSpeed: 3.5,
+
+    // Commit 15: Flywheel energy storage.
+    flywheelAcceleration: 0.85,
+    flywheelCoastRate: 0.10,
+    flywheelBrakeRate: 1.15,
+    flywheelAssist: 0.42,
+    flywheelMaxSpeed: 1,
+
+    // Final systems: anchor load and safe operating envelope.
+    anchorBaseLoad: 28,
+    anchorCargoLoad: 7,
+    anchorWeatherLoad: 10,
+    anchorDriveLoad: 7,
+    overloadLimit: 96,
+    overloadRecovery: 78,
+
+    // Final systems: cargo hauling and mission.
+    haulRate: 0.30,
+    haulRequiredPower: 1,
+    bargeDeliveryScore: 100,
+    missionTimeBonus: 2,
+    weatherCycleSpeed: 0.105
 
 };
 
@@ -126,6 +165,13 @@ capstanAngle: 0, gearTrainAngle: 0,
     // Commit 13: Throttle lever.
     controlLeverAngle: 0,
 
+    // Commit 15: Flywheel rotation.
+    flywheelAngle: 0,
+
+    // Final systems: visual load and weather motion.
+    tensionPulse: 0,
+    windOffset: 0,
+
     waveSpeed: 12,
     gearSpeed: 0.25
 
@@ -136,6 +182,7 @@ capstanAngle: 0, gearTrainAngle: 0,
 
 const barges = [ { id: 1, name: "NORTH CARGO", x: 185, baseY: 382,
 width: 176, height: 54, phase: 0.2, drift: 0.55,
+        cargoUnits: 3, delivered: false,
 
         moveRange: 13,
         moveSpeed: 0.42,
@@ -157,6 +204,8 @@ width: 176, height: 54, phase: 0.2, drift: 0.55,
         height: 57,
         phase: 2.1,
         drift: 0.38,
+        cargoUnits: 4,
+        delivered: false,
 
         moveRange: 10,
         moveSpeed: 0.32,
@@ -178,6 +227,8 @@ width: 176, height: 54, phase: 0.2, drift: 0.55,
         height: 53,
         phase: 4.0,
         drift: 0.48,
+        cargoUnits: 3,
+        delivered: false,
 
         moveRange: 15,
         moveSpeed: 0.38,
@@ -301,8 +352,9 @@ getPowerSettings().multiplier;
     // Stored rotational energy supplies limited torque as input power falls.
     const flywheelAssist = game.flywheelSpeed * CONFIG.flywheelAssist;
     const transmittedPower = Math.max(powerMultiplier, flywheelAssist);
+    const loadPenalty = 1 - clamp(game.chainTension / 190, 0, 0.42);
 
-    return transmittedPower * brakeMultiplier * clutchMultiplier;
+    return transmittedPower * brakeMultiplier * clutchMultiplier * loadPenalty;
 
 }
 
@@ -414,6 +466,214 @@ function drawFlywheel() {
     ctx.fillRect(x - 43, y + 86, 86, 4);
     ctx.fillStyle = speed > 0.55 ? "#78b98a" : "#d6a84f";
     ctx.fillRect(x - 43, y + 86, 86 * speed, 4);
+}
+
+/* =========================================
+   FINAL SYSTEMS 16–20 - INTEGRATED GAMEPLAY
+========================================= */
+
+function getActiveBarge() {
+    return barges[game.selectedBargeIndex] || null;
+}
+
+function updateAnchorLoad(deltaTime) {
+    const activeBarge = getActiveBarge();
+    const cargoLoad = activeBarge && !activeBarge.delivered
+        ? activeBarge.cargoUnits * CONFIG.anchorCargoLoad
+        : 0;
+    const powerLoad = getPowerSettings().multiplier * CONFIG.anchorDriveLoad;
+    const weatherLoad = game.weatherSeverity * CONFIG.anchorWeatherLoad;
+    const haulingLoad = game.hauling ? 9 : 0;
+
+    const targetLoad = activeBarge && !activeBarge.delivered
+        ? CONFIG.anchorBaseLoad + cargoLoad + powerLoad + weatherLoad + haulingLoad
+        : 0;
+
+    game.anchorLoad += (targetLoad - game.anchorLoad) * Math.min(1, 2.2 * deltaTime);
+    game.chainTension = clamp(game.anchorLoad, 0, 100);
+    game.bestTension = Math.max(game.bestTension, game.chainTension);
+    game.overload = game.chainTension >= CONFIG.overloadLimit;
+
+    if (game.overload && game.hauling) {
+        game.hauling = false;
+    }
+
+    harbor.tensionPulse += deltaTime * (1 + game.chainTension / 35);
+}
+
+function updateWeather(deltaTime) {
+    const cycle = 0.5 + 0.5 * Math.sin(game.elapsedTime * CONFIG.weatherCycleSpeed);
+    const gust = 0.5 + 0.5 * Math.sin(game.elapsedTime * 0.31 + 1.4);
+    game.weatherSeverity = clamp(0.18 + cycle * 0.48 + gust * 0.22, 0.12, 0.92);
+    harbor.windOffset += (0.35 + game.weatherSeverity) * deltaTime;
+}
+
+function startHauling() {
+    if (game.state !== "running") return;
+    if (game.bargesDelivered >= CONFIG.targetBarges) return;
+    if (game.overload) return;
+
+    const activeBarge = getActiveBarge();
+    if (!activeBarge || activeBarge.delivered) return;
+
+    if (game.hauling) {
+        game.hauling = false;
+        updateHUD();
+        return;
+    }
+
+    if (game.brakeEngaged || !game.clutchEngaged || game.powerLevel < CONFIG.haulRequiredPower) {
+        return;
+    }
+
+    game.hauling = true;
+    updateHUD();
+}
+
+function updateHauling(deltaTime, mechanicalMultiplier) {
+    if (!game.hauling || game.state !== "running") return;
+
+    const activeBarge = getActiveBarge();
+    if (!activeBarge || activeBarge.delivered || game.overload) {
+        game.hauling = false;
+        return;
+    }
+
+    if (game.brakeEngaged || !game.clutchEngaged || game.powerLevel < CONFIG.haulRequiredPower) {
+        game.hauling = false;
+        return;
+    }
+
+    const tensionFactor = clamp(1 - game.chainTension / 150, 0.28, 0.9);
+    game.haulProgress = clamp(
+        game.haulProgress + mechanicalMultiplier * CONFIG.haulRate * tensionFactor * deltaTime,
+        0,
+        1
+    );
+
+    if (game.haulProgress >= 1) {
+        activeBarge.delivered = true;
+        game.bargesDelivered++;
+        game.score += CONFIG.bargeDeliveryScore;
+        game.hauling = false;
+        game.haulProgress = 0;
+
+        const nextIndex = barges.findIndex((barge) => !barge.delivered);
+        game.selectedBargeIndex = nextIndex < 0 ? 0 : nextIndex;
+
+        if (game.bargesDelivered >= CONFIG.targetBarges) {
+            game.missionBonus = Math.max(
+                0,
+                Math.ceil(CONFIG.duration - game.elapsedTime) * CONFIG.missionTimeBonus
+            );
+            game.score += game.missionBonus;
+            game.state = "complete";
+            game.brakeEngaged = true;
+            game.hauling = false;
+        }
+    }
+}
+
+function drawOperationalPanel() {
+    const x = 770;
+    const y = 18;
+    const w = 210;
+    const h = 142;
+    const activeBarge = getActiveBarge();
+
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 17, 23, 0.88)";
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = game.overload ? "#d96d58" : "#c9a568";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+
+    ctx.textAlign = "left";
+    ctx.font = "700 12px Rajdhani, sans-serif";
+    ctx.fillStyle = "#f0d18b";
+    ctx.fillText("ANCHOR & CARGO MONITOR", x + 10, y + 17);
+
+    ctx.font = "600 10px Rajdhani, sans-serif";
+    ctx.fillStyle = "#d8c69d";
+    ctx.fillText(`LOAD  ${Math.round(game.anchorLoad)}%`, x + 10, y + 38);
+    ctx.fillText(`CHAIN TENSION  ${Math.round(game.chainTension)}%`, x + 10, y + 57);
+
+    const barX = x + 10;
+    const barW = w - 20;
+    ctx.fillStyle = "#29383d";
+    ctx.fillRect(barX, y + 64, barW, 7);
+    ctx.fillStyle = game.overload ? "#d96d58" : game.chainTension > 76 ? "#d7a45d" : "#79b98b";
+    ctx.fillRect(barX, y + 64, barW * (game.chainTension / 100), 7);
+
+    ctx.fillStyle = "#d8c69d";
+    ctx.fillText(`WEATHER  ${Math.round(game.weatherSeverity * 100)}%`, x + 10, y + 88);
+    ctx.fillText(`DELIVERED  ${game.bargesDelivered}/${CONFIG.targetBarges}`, x + 10, y + 105);
+
+    const bargeName = activeBarge && !activeBarge.delivered ? activeBarge.name : "ALL CARGO SECURED";
+    ctx.fillStyle = "#f0d18b";
+    ctx.fillText(bargeName, x + 10, y + 122);
+
+    ctx.fillStyle = game.overload ? "#ef8a70" : game.hauling ? "#8fd0a0" : "#b7c5c2";
+    ctx.textAlign = "right";
+    ctx.fillText(
+        game.overload ? "OVERLOAD" : game.hauling ? `HAUL ${Math.round(game.haulProgress * 100)}%` : "STANDBY",
+        x + w - 10,
+        y + 139
+    );
+    ctx.restore();
+}
+
+function drawMissionBanner() {
+    if (game.state !== "complete" && game.state !== "failed") return;
+
+    const complete = game.state === "complete";
+    const x = 270;
+    const y = 185;
+    const w = 460;
+    const h = 190;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(7, 15, 21, 0.94)";
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = complete ? "#d8b56f" : "#bd735e";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, y, w, h);
+
+    ctx.textAlign = "center";
+    ctx.font = "700 25px Rajdhani, sans-serif";
+    ctx.fillStyle = complete ? "#f0d18b" : "#e69a7e";
+    ctx.fillText(complete ? "HARBOR OPERATIONS COMPLETE" : "MISSION TIME EXPIRED", 500, y + 43);
+
+    ctx.font = "600 15px Rajdhani, sans-serif";
+    ctx.fillStyle = "#e7e1d2";
+    ctx.fillText(`BARGES DELIVERED  ${game.bargesDelivered} / ${CONFIG.targetBarges}`, 500, y + 82);
+    ctx.fillText(`FINAL SCORE  ${String(game.score).padStart(4, "0")}`, 500, y + 108);
+    ctx.fillText(`TIME BONUS  ${game.missionBonus}`, 500, y + 132);
+
+    ctx.font = "600 12px Rajdhani, sans-serif";
+    ctx.fillStyle = "#b9c6c3";
+    ctx.fillText("Select RESTART MISSION to play again", 500, y + 163);
+    ctx.restore();
+}
+
+function drawHaulPrompt() {
+    if (game.state !== "running") return;
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 17, 23, 0.82)";
+    ctx.fillRect(365, 515, 270, 29);
+    ctx.strokeStyle = "rgba(211, 181, 119, 0.8)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(365, 515, 270, 29);
+    ctx.textAlign = "center";
+    ctx.font = "700 11px Rajdhani, sans-serif";
+    ctx.fillStyle = game.overload ? "#e58b70" : "#e8d19e";
+    const message = game.overload
+        ? "CHAIN OVERLOAD — REDUCE POWER"
+        : game.hauling
+            ? "E  •  STOP HAULING"
+            : "E  •  HAUL NEXT BARGE";
+    ctx.fillText(message, 500, 534);
+    ctx.restore();
 }
 
 /* ========================================= 9. SKY RENDERING
@@ -2493,6 +2753,21 @@ getBargeMovement(barge);
 
     ctx.stroke();
 
+    if (game.selectedBargeIndex === barge.id - 1 && !barge.delivered && game.state === "running") {
+        ctx.strokeStyle = "rgba(245, 211, 139, 0.9)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 3, y - 49, barge.width - 6, barge.height + 53);
+    }
+
+    if (barge.delivered) {
+        ctx.fillStyle = "rgba(22, 45, 38, 0.72)";
+        ctx.fillRect(x + 28, y + 8, barge.width - 56, 22);
+        ctx.fillStyle = "#a8e0b5";
+        ctx.font = "700 11px Rajdhani, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("DELIVERED", x + barge.width * 0.5, y + 23);
+    }
+
     ctx.restore();
 
 }
@@ -2827,6 +3102,10 @@ function render() { ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
     drawDecorations();
 
+    drawOperationalPanel();
+    drawHaulPrompt();
+    drawMissionBanner();
+
 }
 
 /* ========================================= 23. GAME HUD UPDATES
@@ -2841,10 +3120,10 @@ String(game.score).padStart(4, "0");
     $("level").textContent = "01";
 
     $("barges").textContent =
-        `00 / ${CONFIG.targetBarges}`;
+        `${String(game.bargesDelivered).padStart(2, "0")} / ${CONFIG.targetBarges}`;
 
     $("capstanStatus").textContent =
-        game.state === "running" ? "ACTIVE" : "IDLE";
+        game.state === "running" ? (game.hauling ? "HAULING" : "ACTIVE") : game.state.toUpperCase();
 
     let chainStatus = "READY";
 
@@ -2898,6 +3177,19 @@ String(game.score).padStart(4, "0");
     if (flywheelStatus) {
         flywheelStatus.textContent = `${game.flywheelEnergy}% ENERGY`;
     }
+
+    const loadStatus = $("loadStatus");
+    if (loadStatus) loadStatus.textContent = `${Math.round(game.chainTension)}%`;
+
+    const deliveryStatus = $("deliveryStatus");
+    if (deliveryStatus) deliveryStatus.textContent = `${game.bargesDelivered}/${CONFIG.targetBarges}`;
+
+    const haulStatus = $("haulStatus");
+    if (haulStatus) haulStatus.textContent = game.overload
+        ? "OVERLOAD"
+        : game.hauling
+            ? `${Math.round(game.haulProgress * 100)}%`
+            : "STANDBY";
 
     const engineStatus = $("engineStatus");
 
@@ -2994,6 +3286,19 @@ game.elapsedTime = 0; game.deltaTime = 0; game.lastFrame = 0; game.fps =
     game.flywheelSpeed = 0;
     game.flywheelEnergy = 0;
 
+    // Final systems: reset mission, cargo, load and weather.
+    game.anchorLoad = 0;
+    game.chainTension = 0;
+    game.weatherSeverity = 0.35;
+    game.hauling = false;
+    game.haulProgress = 0;
+    game.selectedBargeIndex = 0;
+    game.bargesDelivered = 0;
+    game.missionBonus = 0;
+    game.overload = false;
+    game.bestTension = 0;
+    barges.forEach((barge) => { barge.delivered = false; });
+
     harbor.waterOffset = 0;
     harbor.gearAngle = 0;
     harbor.lightAngle = 0;
@@ -3022,6 +3327,8 @@ game.elapsedTime = 0; game.deltaTime = 0; game.lastFrame = 0; game.fps =
 
     // Commit 13: Reset throttle animation.
     harbor.controlLeverAngle = 0;
+    harbor.tensionPulse = 0;
+    harbor.windOffset = 0;
 
     if (startOverlay) {
         startOverlay.classList.remove("hidden");
@@ -3062,6 +3369,9 @@ function update(deltaTime) { if (game.state !== "running") return;
 
     game.elapsedTime += deltaTime;
 
+    // Final systems: changing harbor weather and anchor load.
+    updateWeather(deltaTime);
+
     // Water and environment.
     harbor.waterOffset +=
         CONFIG.waveSpeed * deltaTime;
@@ -3075,8 +3385,14 @@ function update(deltaTime) { if (game.state !== "running") return;
     // Commit 15: Update stored rotational energy before torque transmission.
     updateFlywheel(deltaTime);
 
-    // Power, brake, clutch and flywheel jointly control mechanical torque.
+    // Update dynamic anchor load before calculating transmitted torque.
+    updateAnchorLoad(deltaTime);
+
+    // Power, brake, clutch, flywheel and anchor load jointly control torque.
     const mechanicalMultiplier = getMechanicalMultiplier();
+
+    // Final systems: cargo handling progresses only under safe conditions.
+    updateHauling(deltaTime, mechanicalMultiplier);
 
     // Gear system responds to selected power.
     harbor.gearAngle +=
@@ -3122,16 +3438,13 @@ function update(deltaTime) { if (game.state !== "running") return;
         harbor.chainOffset %= CONFIG.chainLinkSpacing;
     }
 
-    if (game.elapsedTime >= CONFIG.duration) {
+    if (game.elapsedTime >= CONFIG.duration && game.state === "running") {
         game.elapsedTime = CONFIG.duration;
-        game.state = "ready";
+        game.state = "failed";
+        game.hauling = false;
+        game.brakeEngaged = true;
 
-        game.brakeEngaged = false;
-
-        if (startOverlay) {
-            startOverlay.classList.remove("hidden");
-        }
-
+        if (startOverlay) startOverlay.classList.remove("hidden");
         startBtn.textContent = "RESTART MISSION";
     }
 
@@ -3176,12 +3489,9 @@ performance.now();
 /* ========================================= 31. EVENT LISTENERS
 ========================================= */
 
-startBtn.addEventListener("click", () => { if (game.state === "ready") {
-if (game.elapsedTime >= CONFIG.duration) { restartGame(); }
-
-        startGame();
-    }
-
+startBtn.addEventListener("click", () => {
+    if (game.state === "complete" || game.state === "failed") restartGame();
+    if (game.state === "ready") startGame();
 });
 
 pauseBtn.addEventListener("click", () => { if (game.state === "running")
@@ -3254,6 +3564,12 @@ document.addEventListener("keydown", (event) => { if (event.code ===
         decreasePower();
     }
 
+    // Final systems: start or stop the cargo hauling operation.
+    if (event.code === "KeyE") {
+        if (event.repeat) return;
+        startHauling();
+    }
+
 });
 
 /* ========================================= 33. INITIALIZE GAME
@@ -3276,6 +3592,11 @@ function initializeGame() { updateHUD(); render();
     console.log("Mechanical Clutch & Torque Transmission Loaded");
     console.log("Clutch Control: C");
     console.log("Flywheel Energy Storage & Momentum System Loaded");
+    console.log("Anchor Load & Chain Tension Monitoring Loaded");
+    console.log("Cargo Hauling & Delivery Objectives Loaded");
+    console.log("Dynamic Harbor Weather System Loaded");
+    console.log("Mission Scoring & Completion System Loaded");
+    console.log("Controls: E = Haul / Stop, B = Brake, C = Clutch");
     console.log("Power Levels:", CONFIG.powerLevels.length);
     console.log("Water Current System Loaded");
     console.log("Canvas:", GAME_WIDTH, "x", GAME_HEIGHT);
