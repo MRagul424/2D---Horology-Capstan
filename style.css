@@ -131,7 +131,7 @@ kbd{flex:none;min-width:74px;text-align:center;padding:3px 8px;border-radius:7px
   .side{grid-template-columns:1fr}.side .card:nth-child(2){grid-row:auto}
   .keys{display:none}
   .game-footer{justify-content:center;text-align:center}
-  .overlay-text{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .overlay-text{display:-webkit-box;-webkit-line-clamp:3;line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .hint{display:none}
 }
 @media (max-width:420px){.status-pill{display:none}.control-btn{font-size:.75rem;letter-spacing:.06em;padding:11px 4px}}
