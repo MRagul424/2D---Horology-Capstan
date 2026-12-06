@@ -23,7 +23,9 @@ soundBtn = $("soundBtn");
 
 const GAME_WIDTH = 1000; const GAME_HEIGHT = 560;
 
-canvas.width = GAME_WIDTH; canvas.height = GAME_HEIGHT;
+const DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+canvas.width = Math.round(GAME_WIDTH * DPR); canvas.height = Math.round(GAME_HEIGHT * DPR);
+const isCompact = () => canvas.clientWidth > 0 && canvas.clientWidth < 700;
 
 ctx.lineCap = "round"; ctx.lineJoin = "round";
 
@@ -766,7 +768,7 @@ function drawEmergencyBanner() {
 
 function drawMaintenancePanel() {
     const x = 18;
-    const y = 18;
+    const y = 156;
     const w = 220;
     const h = 92;
     const condition = game.machineCondition;
@@ -3431,7 +3433,7 @@ function drawAtmosphere() {
 /* ========================================= 22. COMPLETE SCENE
 RENDERING ========================================= */
 
-function render() { ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+function render() { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
     drawSky();
     drawHarbor();
@@ -3439,7 +3441,7 @@ function render() { ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     drawDock();
 
     // Commit 13: Mechanical control panel.
-    drawMechanicalControlPanel();
+    if (!isCompact()) drawMechanicalControlPanel();
 
     // Commit 09: Anchor chains.
     drawAnchorChains();
@@ -3468,10 +3470,10 @@ function render() { ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     drawDecorations();
     drawAtmosphere();
 
-    drawMaintenancePanel();
-    drawSafetyInterlockPanel();
-    drawOperationalPanel();
-    drawHaulPrompt();
+    if (!isCompact()) drawMaintenancePanel();
+    if (!isCompact()) drawSafetyInterlockPanel();
+    if (!isCompact()) drawOperationalPanel();
+    if (!isCompact()) drawHaulPrompt();
     drawEmergencyBanner();
     drawMissionBanner();
 
@@ -4083,6 +4085,37 @@ function initializeGame() { updateHUD(); render();
     console.log("--------------------------------");
 
 }
+
+
+/* ========================================= 34. TOUCH / ON-SCREEN CONTROLS
+========================================= */
+const padActions = {
+    "power-up": increasePower,
+    "power-down": decreasePower,
+    "brake": toggleMechanicalBrake,
+    "clutch": toggleMechanicalClutch,
+    "haul": startHauling,
+    "service": performMaintenance,
+    "reset": resetSafetyInterlock,
+    "estop": () => { if (game.state === "running" || game.state === "paused") triggerEmergencyStop("MANUAL EMERGENCY STOP"); }
+};
+document.querySelectorAll("[data-action]").forEach((btn) => {
+    btn.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        const action = padActions[btn.dataset.action];
+        if (action) action();
+    });
+});
+function syncPad() {
+    const set = (id, on) => { const el = $(id); if (el) el.classList.toggle("on", !!on); };
+    set("padBrake", game.brakeEngaged);
+    set("padClutch", game.clutchEngaged);
+    set("padHaul", game.hauling);
+    set("padStop", game.safetyLock);
+    const p = $("padPower"); if (p) p.textContent = getPowerSettings().name;
+}
+setInterval(syncPad, 120);
+window.addEventListener("resize", render);
 
 // Start the engine.
 applyLevelSettings();
