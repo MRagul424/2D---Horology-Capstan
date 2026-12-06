@@ -2,142 +2,139 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <meta name="theme-color" content="#070d14">
-<meta name="description" content="G1040 Horology Capstan — a cinematic steampunk harbor machinery simulation.">
 <title>G1040 — Horology Capstan</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="menu-open">
 <div class="ambient a1"></div><div class="ambient a2"></div>
-<div class="game-container">
-
-<header class="game-header">
-  <div class="brand">
-    <div class="brand-icon" aria-hidden="true">⚙</div>
-    <div>
-      <p class="kicker">THE CLOCKWORK HARBOR</p>
-      <h1>HOROLOGY <b>CAPSTAN</b></h1>
-    </div>
-  </div>
-  <div class="header-right">
-    <span class="tag">G1040</span>
-    <div class="status-pill"><i class="dot"></i> SYSTEM READY</div>
-  </div>
-</header>
-
-<section class="hud" aria-label="Mission statistics">
-  <div class="hud-card"><span class="hud-icon">◈</span><div><span class="hud-label">SCORE</span><strong id="score">0000</strong></div></div>
-  <div class="hud-card"><span class="hud-icon">◷</span><div><span class="hud-label">TIME LEFT</span><strong id="timer">02:30</strong></div></div>
-  <div class="hud-card"><span class="hud-icon">⌖</span><div><span class="hud-label">LEVEL</span><strong id="level">01</strong></div></div>
-  <div class="hud-card"><span class="hud-icon">⚓</span><div><span class="hud-label">BARGES</span><strong id="barges">00 / 03</strong></div></div>
-</section>
-
-<main class="layout">
-  <section class="panel">
-    <div class="panel-head">
-      <div><span class="kicker">LIVE SYSTEM FEED</span><h2>HARBOR CONTROL</h2></div>
-      <div class="mission-badge">MISSION <strong id="missionBadge">01</strong></div>
-    </div>
-
-    <div class="canvas-frame">
-      <div class="canvas-wrapper">
-        <canvas id="gameCanvas" width="1000" height="560" aria-label="Animated clockwork harbor simulation">Your browser does not support HTML5 Canvas.</canvas>
-
-        <div class="overlay" id="startOverlay">
-          <div class="overlay-content">
-            <div class="emblem">⚙</div>
-            <p class="kicker" id="overlayKicker">G1040 • HARBOR AUTHORITY</p>
-            <h2 id="overlayTitle">THE MACHINERY<br><em>AWAITS.</em></h2>
-            <p class="overlay-text" id="overlayDescription">Bring the clockwork harbor to life. Check your systems, manage the load and deliver every barge safely.</p>
-            <button id="startBtn" class="primary-btn"><span>▶</span> START MISSION</button>
-            <small class="hint" id="overlayHint">PRESS ENTER TO BEGIN</small>
-          </div>
-        </div>
-
-        <div class="overlay hidden" id="pauseOverlay">
-          <div class="overlay-content">
-            <div class="emblem">Ⅱ</div>
-            <p class="kicker">OPERATIONS ON HOLD</p>
-            <h2>MISSION <em>PAUSED</em></h2>
-            <p class="overlay-text">Mechanical operations are temporarily suspended.</p>
-            <button id="resumeBtn" class="primary-btn"><span>▶</span> RESUME MISSION</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="game-controls">
-      <button id="pauseBtn" class="control-btn">⏸ PAUSE</button>
-      <button id="restartBtn" class="control-btn">↻ RESTART</button>
-      <button id="soundBtn" class="control-btn">♫ SOUND ON</button>
-    </div>
-
-    <!-- Touch / on-screen controls (shown on phones and tablets) -->
-    <div class="pad" id="touchPad" aria-label="On-screen controls">
-      <button class="pad-btn" data-action="power-down">▼<small>POWER −</small></button>
-      <div class="pad-power"><small>POWER</small><strong id="padPower">MEDIUM</strong></div>
-      <button class="pad-btn" data-action="power-up">▲<small>POWER +</small></button>
-      <button class="pad-btn" data-action="brake" id="padBrake">⛔<small>BRAKE</small></button>
-      <button class="pad-btn" data-action="clutch" id="padClutch">⚙<small>CLUTCH</small></button>
-      <button class="pad-btn gold" data-action="haul" id="padHaul">⚓<small>HAUL</small></button>
-      <button class="pad-btn" data-action="service">🔧<small>SERVICE</small></button>
-      <button class="pad-btn danger" data-action="estop" id="padStop">■<small>E-STOP</small></button>
-      <button class="pad-btn" data-action="reset">⟲<small>RESET</small></button>
-    </div>
-  </section>
-
-  <aside class="side">
-    <section class="card">
-      <div class="card-head"><span class="idx">01</span><h3>MISSION OBJECTIVE</h3></div>
-      <p>Operate the capstan and deliver all three cargo barges. Tap or click a barge to select it, then haul. Clear both harbor sectors to win.</p>
-      <div class="progress-head"><span>DELIVERY PROGRESS</span><strong id="progressText">0%</strong></div>
-      <div class="track"><div id="progressBar"></div></div>
+<div class="app">
+  <header class="topbar">
+    <img class="logo-sm" src="logo.png" alt="Horology Capstan">
+    <section class="stats" aria-label="Mission statistics">
+      <div class="hud-card"><span class="hud-label">SCORE</span><strong id="score">0000</strong></div>
+      <div class="hud-card"><span class="hud-label">TIME</span><strong id="timer">02:30</strong></div>
+      <div class="hud-card"><span class="hud-label">LEVEL</span><strong id="level">01</strong></div>
+      <div class="hud-card"><span class="hud-label">BARGES</span><strong id="barges">00 / 03</strong></div>
     </section>
+    <div class="tools">
+      <button id="infoBtn" class="tool info-only">ⓘ</button>
+      <button id="pauseBtn" class="tool">⏸ PAUSE</button>
+      <button id="restartBtn" class="tool">↻ RESTART</button>
+      <button id="menuBtn" class="tool">☰ MENU</button>
+      <button id="soundBtn" class="tool">♫ SOUND ON</button>
+    </div>
+  </header>
 
-    <section class="card">
-      <div class="card-head"><span class="idx">02</span><h3>MECHANICAL STATUS</h3></div>
-      <div class="rows">
-        <div class="row"><span>Capstan drive</span><strong id="capstanStatus">IDLE</strong></div>
-        <div class="row"><span>Anchor chain</span><strong id="chainStatus">READY</strong></div>
-        <div class="row"><span>Current flow</span><strong id="currentStatus">STABLE</strong></div>
-        <div class="row"><span>Spring system</span><strong id="springStatus">NORMAL</strong></div>
-        <div class="row"><span>Engine state</span><strong id="engineStatus">READY</strong></div>
-        <div class="row"><span>Power setting</span><strong id="powerStatus">MEDIUM</strong></div>
-        <div class="row"><span>Brake assembly</span><strong id="brakeStatus">RELEASED</strong></div>
-        <div class="row"><span>Clutch coupling</span><strong id="clutchStatus">ENGAGED 100%</strong></div>
-        <div class="row"><span>Flywheel reserve</span><strong id="flywheelStatus">0% ENERGY</strong></div>
-        <div class="row"><span>Chain tension</span><strong id="loadStatus">0%</strong></div>
-        <div class="row"><span>Machine condition</span><strong id="conditionStatus">100%</strong></div>
-        <div class="row"><span>Hauling status</span><strong id="haulStatus">STANDBY</strong></div>
-        <div class="row"><span>Deliveries</span><strong id="deliveryStatus">0/3</strong></div>
+  <main class="main">
+    <section class="stage">
+      <div class="canvas-frame"><div class="canvas-wrapper">
+        <canvas id="gameCanvas" width="1000" height="560" aria-label="Animated clockwork harbor simulation"></canvas>
+        <div class="overlay" id="startOverlay"><div class="overlay-content">
+          <div class="emblem">⚙</div>
+          <p class="kicker" id="overlayKicker">G1040 • HARBOR AUTHORITY</p>
+          <h2 id="overlayTitle">THE MACHINERY<br><em>AWAITS.</em></h2>
+          <p class="overlay-text" id="overlayDescription">Bring the clockwork harbor to life. Check your systems, manage the load and deliver every barge safely.</p>
+          <button id="startBtn" class="primary-btn"><span>▶</span> START MISSION</button>
+          <small class="hint" id="overlayHint">PRESS ENTER TO BEGIN</small>
+        </div></div>
+        <div class="overlay hidden" id="pauseOverlay"><div class="overlay-content">
+          <div class="emblem">Ⅱ</div><p class="kicker">OPERATIONS ON HOLD</p>
+          <h2>MISSION <em>PAUSED</em></h2>
+          <button id="resumeBtn" class="primary-btn"><span>▶</span> RESUME</button>
+        </div></div>
+      </div></div>
+      <div class="pad" id="touchPad">
+        <button class="pad-btn" data-action="power-down">▼<small>POWER −</small></button>
+        <div class="pad-power"><small>POWER</small><strong id="padPower">MEDIUM</strong></div>
+        <button class="pad-btn" data-action="power-up">▲<small>POWER +</small></button>
+        <button class="pad-btn" data-action="brake" id="padBrake">⛔<small>BRAKE</small></button>
+        <button class="pad-btn" data-action="clutch" id="padClutch">⚙<small>CLUTCH</small></button>
+        <button class="pad-btn gold" data-action="haul" id="padHaul">⚓<small>HAUL</small></button>
+        <button class="pad-btn" data-action="service">🔧<small>SERVICE</small></button>
+        <button class="pad-btn danger" data-action="estop" id="padStop">■<small>E-STOP</small></button>
+        <button class="pad-btn" data-action="reset">⟲<small>RESET</small></button>
       </div>
     </section>
 
-    <section class="card keys">
-      <div class="card-head"><span class="idx">03</span><h3>OPERATOR MANUAL</h3></div>
-      <ul>
-        <li><kbd>W / ↑</kbd> Increase power</li>
-        <li><kbd>S / ↓</kbd> Decrease power</li>
-        <li><kbd>B</kbd> Mechanical brake</li>
-        <li><kbd>C</kbd> Clutch engage / release</li>
-        <li><kbd>E</kbd> Start / stop hauling</li>
-        <li><kbd>CLICK</kbd> Select a cargo barge</li>
-        <li><kbd>M</kbd> Service machine</li>
-        <li><kbd>X</kbd> Emergency stop</li>
-        <li><kbd>R</kbd> Reset safety interlock</li>
-        <li><kbd>SPACE</kbd> Pause / resume</li>
-      </ul>
-    </section>
+    <div class="info" id="info">
+      <button class="info-close info-only" id="infoClose">✕ CLOSE</button>
+      <section class="card">
+        <div class="card-head"><span class="idx">01</span><h3>MECHANICAL STATUS</h3></div>
+        <div class="rows">
+          <div class="row"><span>Capstan drive</span><strong id="capstanStatus">IDLE</strong></div>
+          <div class="row"><span>Anchor chain</span><strong id="chainStatus">READY</strong></div>
+          <div class="row"><span>Current flow</span><strong id="currentStatus">STABLE</strong></div>
+          <div class="row"><span>Spring system</span><strong id="springStatus">NORMAL</strong></div>
+          <div class="row"><span>Engine state</span><strong id="engineStatus">READY</strong></div>
+          <div class="row"><span>Power setting</span><strong id="powerStatus">MEDIUM</strong></div>
+          <div class="row"><span>Brake assembly</span><strong id="brakeStatus">RELEASED</strong></div>
+          <div class="row"><span>Clutch coupling</span><strong id="clutchStatus">ENGAGED</strong></div>
+          <div class="row"><span>Flywheel reserve</span><strong id="flywheelStatus">0%</strong></div>
+          <div class="row"><span>Chain tension</span><strong id="loadStatus">0%</strong></div>
+          <div class="row"><span>Machine condition</span><strong id="conditionStatus">100%</strong></div>
+          <div class="row"><span>Hauling status</span><strong id="haulStatus">STANDBY</strong></div>
+          <div class="row"><span>Deliveries</span><strong id="deliveryStatus">0/3</strong></div>
+        </div>
+        <div class="progress-head"><span>DELIVERY PROGRESS</span><strong id="progressText">0%</strong></div>
+        <div class="track"><div id="progressBar"></div></div>
+      </section>
+      <section class="card keys">
+        <div class="card-head"><span class="idx">02</span><h3>OPERATOR MANUAL</h3></div>
+        <ul>
+          <li><kbd>W / ↑</kbd> Increase power</li><li><kbd>S / ↓</kbd> Decrease power</li>
+          <li><kbd>B</kbd> Mechanical brake</li><li><kbd>C</kbd> Clutch on / off</li>
+          <li><kbd>E</kbd> Start / stop haul</li><li><kbd>CLICK</kbd> Select a barge</li>
+          <li><kbd>M</kbd> Service machine</li><li><kbd>X</kbd> Emergency stop</li>
+          <li><kbd>R</kbd> Reset interlock</li><li><kbd>SPACE</kbd> Pause / resume</li>
+          <li><kbd>ESC</kbd> Menu</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+</div>
 
-    <section class="safety"><span>◆</span><p><strong>SAFETY FIRST</strong> Reduce load and inspect the machine before resetting an emergency lock.</p></section>
-  </aside>
-</main>
-
-<footer class="game-footer"><span>⚙ HOROLOGY CAPSTAN</span><span>G1040 • CLOCKWORK HARBOR PROJECT</span><span>PREMIUM BUILD 19.0</span></footer>
+<!-- MAIN MENU -->
+<div id="menuOverlay">
+  <div class="menu-box">
+    <img class="logo-lg" src="logo.png" alt="Horology Capstan">
+    <div class="view" id="view-main">
+      <button class="menu-btn hidden" id="mContinue">▶ CONTINUE MISSION</button>
+      <button class="menu-btn" id="mPlay">⚓ PLAY</button>
+      <button class="menu-btn" id="mSettings">⚙ SETTINGS</button>
+      <button class="menu-btn" id="mHow">❖ HOW TO PLAY</button>
+    </div>
+    <div class="view hidden" id="view-levels">
+      <h3 class="vt">SELECT HARBOR SECTOR</h3>
+      <div class="lvls">
+        <button class="lvl" data-lvl="1"><b>01</b><span>CALM WATERS</span><small>3 barges • 2:30 • light weather</small></button>
+        <button class="lvl" data-lvl="2"><b>02</b><span>HIGH TIDE</span><small>3 barges • 3:05 • storms &amp; heavy load</small><i class="lock">🔒 COMPLETE SECTOR 01</i></button>
+      </div>
+      <button class="menu-btn ghost" data-back>← BACK</button>
+    </div>
+    <div class="view hidden" id="view-settings">
+      <h3 class="vt">SETTINGS</h3>
+      <div class="set-row"><span>Master volume</span><input type="range" id="setVol" min="0" max="100"></div>
+      <div class="set-row"><span>Music</span><button class="seg" id="setMusic"></button></div>
+      <div class="set-row"><span>Sound effects</span><button class="seg" id="setSfx"></button></div>
+      <div class="set-row"><span>Visual effects</span><button class="seg" id="setFx"></button></div>
+      <div class="set-row"><span>Difficulty</span><div class="segs" id="setDiff"><button data-d="easy">EASY</button><button data-d="normal">NORMAL</button><button data-d="hard">HARD</button></div></div>
+      <button class="menu-btn ghost" data-back>← BACK</button>
+    </div>
+    <div class="view hidden" id="view-how">
+      <h3 class="vt">HOW TO PLAY</h3>
+      <ol class="how">
+        <li>Release the <b>brake</b>, engage the <b>clutch</b> and raise <b>power</b>.</li>
+        <li><b>Tap or click</b> a cargo barge, then press <b>HAUL</b> (E).</li>
+        <li>Watch <b>chain tension</b>. Too high and the safety lock trips.</li>
+        <li><b>Service</b> the machine (stop, brake, clutch open) when worn.</li>
+        <li>Deliver all barges before time runs out.</li>
+      </ol>
+      <button class="menu-btn ghost" data-back>← BACK</button>
+    </div>
+  </div>
 </div>
 <script src="script.js"></script>
 </body>

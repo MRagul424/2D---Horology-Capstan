@@ -1,3 +1,8 @@
+/* ===== SETTINGS (saved in the browser) ===== */
+const settings = { volume: 0.7, music: true, sfx: true, fx: true, difficulty: "normal", unlocked: 1 };
+try { Object.assign(settings, JSON.parse(localStorage.getItem("g1040") || "{}")); } catch (e) {}
+const saveSettings = () => { try { localStorage.setItem("g1040", JSON.stringify(settings)); } catch (e) {} };
+
 /* ========================================= 1. DOM ELEMENTS
 ========================================= */
 
@@ -169,6 +174,7 @@ const LEVEL_PROFILES = {
 function applyLevelSettings() {
     const profile = LEVEL_PROFILES[game.level] || LEVEL_PROFILES[1];
     Object.assign(CONFIG, profile);
+    CONFIG.duration = Math.round(profile.duration * ({ easy: 1.3, normal: 1, hard: 0.8 }[settings.difficulty] || 1));
     game.weatherSeverity = profile.weatherBase;
 }
 
@@ -3434,6 +3440,7 @@ function drawAtmosphere() {
 RENDERING ========================================= */
 
 function render() { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    if (settings.fx && (game.safetyFlash > 0 || game.chainTension > 92)) ctx.translate((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4);
 
     drawSky();
     drawHarbor();
@@ -3469,6 +3476,7 @@ function render() { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, 
 
     drawDecorations();
     drawAtmosphere();
+    drawEffects();
 
     if (!isCompact()) drawMaintenancePanel();
     if (!isCompact()) drawSafetyInterlockPanel();
@@ -3969,7 +3977,8 @@ canvas.addEventListener("click", (event) => {
 /* ========================================= 32. KEYBOARD CONTROLS
 ========================================= */
 
-document.addEventListener("keydown", (event) => { if (event.code ===
+document.addEventListener("keydown", (event) => {
+    if (document.body.classList.contains("menu-open")) return; if (event.code ===
 "Space") { event.preventDefault();
 
         if (event.repeat) return;
@@ -4086,6 +4095,139 @@ function initializeGame() { updateHUD(); render();
 
 }
 
+
+
+/* ========================================= 35. SOUND ENGINE (Web Audio, no files needed)
+========================================= */
+let AC, master, musicGain, engOsc, engGain, waveGain;
+function initAudio() {
+    if (AC) { if (AC.state === "suspended") AC.resume(); return; }
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    AC = new A(); master = AC.createGain(); master.connect(AC.destination);
+    const buf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const n = AC.createBufferSource(); n.buffer = buf; n.loop = true;
+    const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 520;
+    waveGain = AC.createGain(); waveGain.gain.value = 0.06;
+    const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 0.13; lg.gain.value = 0.04;
+    lfo.connect(lg); lg.connect(waveGain.gain); lfo.start();
+    n.connect(lp); lp.connect(waveGain); waveGain.connect(master); n.start();
+    engOsc = AC.createOscillator(); engOsc.type = "sawtooth"; engOsc.frequency.value = 40;
+    const ef = AC.createBiquadFilter(); ef.type = "lowpass"; ef.frequency.value = 240;
+    engGain = AC.createGain(); engGain.gain.value = 0;
+    engOsc.connect(ef); ef.connect(engGain); engGain.connect(master); engOsc.start();
+    musicGain = AC.createGain(); musicGain.gain.value = 0; musicGain.connect(master);
+    [110, 164.81, 220, 277.18].forEach((f, i) => {
+        const o = AC.createOscillator(), g = AC.createGain(); o.type = "triangle"; o.frequency.value = f; o.detune.value = (i - 1.5) * 5;
+        g.gain.value = 0.045; o.connect(g); g.connect(musicGain); o.start();
+    });
+    applyAudio();
+}
+function applyAudio() {
+    if (!AC) return;
+    master.gain.setTargetAtTime(game.soundEnabled ? settings.volume : 0, AC.currentTime, 0.05);
+    musicGain.gain.setTargetAtTime(settings.music ? 0.7 : 0, AC.currentTime, 0.3);
+}
+function tone(f, dur, type = "sine", vol = 0.2, slide = 0) {
+    if (!AC || !game.soundEnabled || !settings.sfx) return;
+    const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f + slide), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(master); o.start(); o.stop(t + dur);
+}
+const sfx = {
+    click: () => tone(660, 0.07, "square", 0.07),
+    lever: () => tone(190, 0.12, "triangle", 0.22, -70),
+    brake: () => { tone(900, 0.3, "sawtooth", 0.05, -520); tone(90, 0.2, "square", 0.16); },
+    clutch: () => tone(130, 0.16, "square", 0.2, -50),
+    service: () => tone(300, 0.35, "triangle", 0.2, 220),
+    chime: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.55, "sine", 0.2), i * 110)),
+    alarm: () => { tone(880, 0.22, "square", 0.1); setTimeout(() => tone(660, 0.22, "square", 0.1), 250); },
+    clank: () => tone(1700 + Math.random() * 300, 0.04, "square", 0.03)
+};
+const hook = (fn, snd) => function () { initAudio(); const r = fn.apply(this, arguments); snd(); return r; };
+increasePower = hook(increasePower, sfx.lever); decreasePower = hook(decreasePower, sfx.lever);
+toggleMechanicalBrake = hook(toggleMechanicalBrake, sfx.brake); toggleMechanicalClutch = hook(toggleMechanicalClutch, sfx.clutch);
+startHauling = hook(startHauling, sfx.click); performMaintenance = hook(performMaintenance, sfx.service);
+triggerEmergencyStop = hook(triggerEmergencyStop, sfx.alarm); resetSafetyInterlock = hook(resetSafetyInterlock, sfx.click);
+["pointerdown", "keydown"].forEach((e) => document.addEventListener(e, initAudio));
+soundBtn.addEventListener("click", () => { initAudio(); applyAudio(); });
+document.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { if (!b.dataset.action) sfx.click(); }));
+
+let prevDelivered = 0, prevState = "ready", prevLock = false, alarmClock = 0, clankClock = 0;
+setInterval(() => {
+    const running = game.state === "running", m = running ? getMechanicalMultiplier() : 0;
+    if (AC) {
+        engGain.gain.setTargetAtTime(running ? 0.03 + m * 0.09 : 0, AC.currentTime, 0.1);
+        engOsc.frequency.setTargetAtTime(38 + m * 48, AC.currentTime, 0.1);
+        waveGain.gain.value = 0.05 + game.weatherSeverity * 0.05;
+    }
+    clankClock += 0.08; if (running && m > 0.08 && clankClock > 0.34 / m) { clankClock = 0; sfx.clank(); }
+    alarmClock += 0.08; if (running && game.safetyLock && alarmClock > 0.8) { alarmClock = 0; sfx.alarm(); }
+    if (game.bargesDelivered > prevDelivered) sfx.chime();
+    if (game.state !== prevState) {
+        if (game.state === "complete") { sfx.chime(); if (game.level >= settings.unlocked && game.level < 2) { settings.unlocked = game.level + 1; saveSettings(); } }
+        if (game.state === "failed") sfx.alarm();
+    }
+    prevDelivered = game.bargesDelivered; prevState = game.state;
+}, 80);
+
+/* ========================================= 36. REALISTIC EFFECTS: steam, sparks, rain
+========================================= */
+const fxSteam = [], fxSpark = [];
+function drawEffects() {
+    if (!settings.fx) return;
+    const dt = game.deltaTime || 0.016, t = game.elapsedTime, m = game.state === "running" ? getMechanicalMultiplier() : 0;
+    if (m > 0.05 && Math.random() < 0.3) fxSteam.push({ x: 688 + (Math.random() - 0.5) * 60, y: 205, vx: (Math.random() - 0.3) * 10 + 14 * game.weatherSeverity, vy: -20 - Math.random() * 14, r: 3, a: 0.35 });
+    if (game.brakeEngaged && m > 0.02 && Math.random() < 0.6) fxSpark.push({ x: 548, y: 205, vx: (Math.random() - 0.2) * 90, vy: -Math.random() * 80, a: 1 });
+    ctx.save();
+    fxSteam.forEach((p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.r += 9 * dt; p.a -= 0.14 * dt; ctx.globalAlpha = Math.max(0, p.a); ctx.fillStyle = "#e8eef0"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); });
+    fxSpark.forEach((p) => { p.x += p.vx * dt; p.vy += 260 * dt; p.y += p.vy * dt; p.a -= 2.4 * dt; ctx.globalAlpha = Math.max(0, p.a); ctx.fillStyle = "#ffd27a"; ctx.fillRect(p.x, p.y, 2, 2); });
+    [fxSteam, fxSpark].forEach((a) => { for (let i = a.length - 1; i >= 0; i--) if (a[i].a <= 0) a.splice(i, 1); });
+    ctx.globalAlpha = 1;
+    if (game.weatherSeverity > 0.6) {
+        ctx.strokeStyle = "rgba(190,215,230,0.35)"; ctx.lineWidth = 1; ctx.beginPath();
+        const n = Math.floor((game.weatherSeverity - 0.5) * 170);
+        for (let i = 0; i < n; i++) { const x = (i * 97 + t * 70) % 1040 - 20, y = (i * 53 + t * 480) % 560; ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 12); }
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+/* ========================================= 37. MENU, LEVEL SELECT & SETTINGS
+========================================= */
+const menuEl = $("menuOverlay");
+function showView(v) {
+    document.querySelectorAll(".view").forEach((e) => e.classList.toggle("hidden", e.id !== "view-" + v));
+    $("mContinue").classList.toggle("hidden", game.state !== "paused");
+    document.querySelectorAll(".lvl").forEach((b) => b.classList.toggle("locked", Number(b.dataset.lvl) > settings.unlocked));
+    document.body.classList.add("menu-open");
+}
+function closeMenu() { document.body.classList.remove("menu-open"); }
+function openMenu() { if (game.state === "running") pauseGame(); pauseOverlay.classList.add("hidden"); showView("main"); }
+$("mPlay").onclick = () => showView("levels");
+$("mSettings").onclick = () => { syncSettingsUI(); showView("settings"); };
+$("mHow").onclick = () => showView("how");
+$("mContinue").onclick = () => { closeMenu(); resumeGame(); };
+document.querySelectorAll("[data-back]").forEach((b) => b.onclick = () => showView("main"));
+document.querySelectorAll(".lvl").forEach((b) => b.onclick = () => {
+    game.level = Number(b.dataset.lvl); applyLevelSettings(); restartGame(); closeMenu();
+});
+$("menuBtn").onclick = openMenu;
+document.addEventListener("keydown", (e) => { if (e.code === "Escape" && !e.repeat) { document.body.classList.contains("menu-open") ? (game.state === "paused" ? ($("mContinue").click()) : showView("main")) : openMenu(); } });
+$("infoBtn").onclick = () => document.body.classList.add("info-open");
+$("infoClose").onclick = () => document.body.classList.remove("info-open");
+
+function syncSettingsUI() {
+    $("setVol").value = Math.round(settings.volume * 100);
+    [["setMusic", "music"], ["setSfx", "sfx"], ["setFx", "fx"]].forEach(([id, k]) => { const b = $(id); b.textContent = settings[k] ? "ON" : "OFF"; b.classList.toggle("on", settings[k]); });
+    document.querySelectorAll("#setDiff button").forEach((b) => b.classList.toggle("on", b.dataset.d === settings.difficulty));
+}
+$("setVol").oninput = (e) => { settings.volume = e.target.value / 100; saveSettings(); initAudio(); applyAudio(); };
+[["setMusic", "music"], ["setSfx", "sfx"], ["setFx", "fx"]].forEach(([id, k]) => $(id).onclick = () => { settings[k] = !settings[k]; saveSettings(); syncSettingsUI(); applyAudio(); });
+document.querySelectorAll("#setDiff button").forEach((b) => b.onclick = () => { settings.difficulty = b.dataset.d; saveSettings(); syncSettingsUI(); applyLevelSettings(); updateHUD(); });
+showView("main");
 
 /* ========================================= 34. TOUCH / ON-SCREEN CONTROLS
 ========================================= */
