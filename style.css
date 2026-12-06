@@ -229,3 +229,38 @@ body:not(.menu-open) #menuOverlay{display:none}
   .hud-label{font-size:.55rem;letter-spacing:.06em}.hud-card strong{font-size:1rem}.hud-card{padding:2px 8px;min-width:0}
   .stats{gap:6px}.pad-power strong{font-size:.8rem}
 }
+
+/* ===== PHONE (portrait): Mechanical Status → Game → Buttons, one screen, no scroll ===== */
+@media (max-width:700px) and (orientation:portrait){
+  .app{padding:6px 8px;gap:6px}
+  .main{display:flex;flex-direction:column;gap:6px;min-height:0}
+  .info{display:contents!important}
+  .info-only,.keys,.info-close{display:none!important}
+  .info .card:not(.keys){order:1;flex:none;padding:6px 8px;overflow:visible}
+  .stage{order:2;flex:1;min-height:0;justify-content:flex-start;gap:6px;padding:0;width:100%}
+  .info .card-head{margin:0 0 4px;padding:0 0 4px;gap:6px}
+  .info .idx{width:20px;height:20px;font-size:.62rem;border-radius:6px}
+  .info h3{font-size:.68rem;letter-spacing:.14em}
+  .info .progress-head,.info .track{display:none}
+  .rows{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+  .row{flex-direction:column;align-items:flex-start;gap:0;padding:3px 6px;border:1px solid var(--line);border-radius:7px;background:rgba(7,13,20,.55);min-width:0}
+  .row span{font-size:.54rem;letter-spacing:.05em;line-height:1.2;text-transform:uppercase}
+  .row strong{font-size:.68rem;letter-spacing:.02em;text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .topbar{padding:5px 8px;gap:4px}.logo-sm{height:34px}.tool{height:34px;width:38px}
+  .hud-card{padding:2px 8px;flex-direction:row;align-items:baseline;justify-content:space-between;gap:4px}
+  .hud-label{font-size:.52rem;letter-spacing:.08em}.hud-card strong{font-size:.98rem}
+  .canvas-frame{width:min(100%,max(210px,calc((100dvh - 440px) * 1.7857)));padding:3px;flex:none}
+  .pad{flex:1;min-height:0;max-width:none;gap:6px;grid-template-rows:repeat(3,minmax(0,1fr))}
+  .pad-btn{min-height:0;height:100%;font-size:1.15rem;padding:2px}.pad-btn small{font-size:.58rem}
+  .pad-power strong{font-size:.95rem}
+}
+@media (max-width:700px) and (orientation:portrait){
+  .row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-size:.5rem}
+  .row strong{white-space:nowrap}
+  .stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .hud-card{flex-direction:column;align-items:center;gap:0;padding:2px 4px;text-align:center}
+  .hud-card strong{font-size:.92rem;white-space:nowrap}.hud-label{font-size:.5rem}
+  .pad{max-height:230px}
+  .stage{justify-content:space-evenly}
+}
+@media (max-width:700px) and (orientation:portrait){.rows .row:last-child{display:none}}
