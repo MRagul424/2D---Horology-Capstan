@@ -1,8 +1,37 @@
 /* ===== SETTINGS (saved in the browser) ===== */
-const settings = { volume: 0.7, music: true, sfx: true, fx: true, difficulty: "normal", unlocked: 1, coach: true, seenHow: false };
-try { Object.assign(settings, JSON.parse(localStorage.getItem("g1040") || "{}")); } catch (e) {}
-const saveSettings = () => { try { localStorage.setItem("g1040", JSON.stringify(settings)); } catch (e) {} };
+/* ===== SETTINGS (saved in the browser) ===== */
+const settings = {
+    volume: 0.7,
+    music: true,
+    sfx: true,
+    fx: true,
+    difficulty: "normal",
+    unlocked: 1,
+    level1Completed: false,
+    coach: true,
+    seenHow: false,
+    assist: true,
+    details: true
+};
 
+let ALL_BARGES = null;
+
+try {
+    Object.assign(
+        settings,
+        JSON.parse(localStorage.getItem("g1040v3") || "{}")
+    );
+} catch (e) {}
+
+// Level 2 unlocks only after completing Level 1.
+settings.level1Completed = settings.level1Completed === true;
+settings.unlocked = settings.level1Completed ? 2 : 1;
+
+const saveSettings = () => {
+    try {
+        localStorage.setItem("g1040v3", JSON.stringify(settings));
+    } catch (e) {}
+};
 /* ========================================= 1. DOM ELEMENTS
 ========================================= */
 
@@ -167,13 +196,25 @@ const CONFIG = { duration: 150, targetBarges: 3,
    CAMPAIGN LEVEL PROFILES
 ========================================= */
 const LEVEL_PROFILES = {
-    1: { duration: 150, targetBarges: 3, weatherCycleSpeed: 0.105, haulRate: 0.30, overloadLimit: 96, overloadRecovery: 78, weatherBase: 0.35, requiredPower: 1 },
-    2: { duration: 185, targetBarges: 3, weatherCycleSpeed: 0.16, haulRate: 0.24, overloadLimit: 90, overloadRecovery: 73, weatherBase: 0.55, requiredPower: 2 }
+    1: { duration: 150, targetBarges: 2, weatherCycleSpeed: 0.08, haulRate: 0.34, overloadLimit: 98, overloadRecovery: 80, weatherBase: 0.2, requiredPower: 1 },
+    2: { duration: 170, targetBarges: 3, weatherCycleSpeed: 0.12, haulRate: 0.28, overloadLimit: 94, overloadRecovery: 76, weatherBase: 0.42, requiredPower: 2 }
 };
+function layoutBarges(n) {
+    try {
+        if (!ALL_BARGES) {
+            ALL_BARGES = barges.slice(); ALL_BARGES.forEach((b) => { b.ox = b.x; });
+            ALL_BARGES.push(Object.assign({}, barges[1], { id: 4, name: "SOUTH CARGO", phase: 1.3, movePhase: 2.6, drift: 0.44, delivered: false }));
+        }
+        const xs = { 2: [270, 730], 4: [135, 380, 620, 840] }[n] || ALL_BARGES.slice(0, 3).map((b) => b.ox);
+        barges.length = 0;
+        ALL_BARGES.slice(0, n).forEach((b, i) => { b.x = xs[i]; b.delivered = false; barges.push(b); });
+    } catch (e) {}
+}
 
 function applyLevelSettings() {
     const profile = LEVEL_PROFILES[game.level] || LEVEL_PROFILES[1];
     Object.assign(CONFIG, profile);
+    layoutBarges(profile.targetBarges);
     CONFIG.duration = Math.round(profile.duration * ({ easy: 1.3, normal: 1, hard: 0.8 }[settings.difficulty] || 1));
     game.weatherSeverity = profile.weatherBase;
 }
@@ -867,21 +908,47 @@ function updateHauling(deltaTime, mechanicalMultiplier) {
 
         const nextIndex = barges.findIndex((barge) => !barge.delivered);
         game.selectedBargeIndex = nextIndex < 0 ? 0 : nextIndex;
-                if (game.bargesDelivered >= CONFIG.targetBarges) {
-            game.missionBonus = Math.max(
-                0,
-                Math.ceil(CONFIG.duration - game.elapsedTime) * CONFIG.missionTimeBonus
-            );
-            game.score += game.missionBonus;
-            game.state = "complete";
-            game.brakeEngaged = true;
-            game.hauling = false;
-            if (game.level === 1) {
-                setMissionOverlay("SECTOR 01 COMPLETE", "HARBOR <em>SECURED.</em>", `All cargo barges delivered. Score: ${game.score}. The advanced harbor sector is now unlocked.`, "UNLOCK LEVEL 02", "CAMPAIGN PROGRESS • 1 / 2");
-            } else {
-                setMissionOverlay("CAMPAIGN COMPLETE", "MASTER OF THE <em>HARBOR.</em>", `Both sectors secured. Final score: ${game.score}. Excellent mechanical operation.`, "PLAY AGAIN", "G1040 • ALL SECTORS COMPLETE");
-            }
-        }
+            if (game.bargesDelivered >= CONFIG.targetBarges) {
+
+    game.missionBonus = Math.max(
+        0,
+        Math.ceil(CONFIG.duration - game.elapsedTime) *
+        CONFIG.missionTimeBonus
+    );
+
+    game.score += game.missionBonus;
+    game.state = "complete";
+    game.brakeEngaged = true;
+    game.hauling = false;
+
+    // Unlock Level 2 only after completing Level 1.
+    if (game.level === 1) {
+        settings.level1Completed = true;
+        settings.unlocked = 2;
+        saveSettings();
+    }
+
+    if (game.level < 2) {
+
+        setMissionOverlay(
+            "SECTOR 01 COMPLETE",
+            "HARBOR <em>SECURED.</em>",
+            `All cargo barges delivered. Score: ${game.score}. The advanced harbor sector is now unlocked.`,
+            "UNLOCK LEVEL 02",
+            "CAMPAIGN PROGRESS • 1 / 2"
+        );
+
+    } else {
+
+        setMissionOverlay(
+            "CAMPAIGN COMPLETE",
+            "MASTER OF THE <em>HARBOR.</em>",
+            `Both sectors secured. Final score: ${game.score}. Excellent mechanical operation.`,
+            "PLAY AGAIN",
+            "G1040 • ALL SECTORS COMPLETE"
+        );
+    }
+}
     }
 }
 
@@ -3618,15 +3685,32 @@ function setMissionOverlay(kicker, title, description, buttonLabel, hint) {
     startOverlay.classList.remove("hidden");
     pauseOverlay.classList.add("hidden");
 }
-
 function advanceCampaign() {
+
+    // Level 2 cannot be entered without completing Level 1.
+    if (game.level < 2 && !settings.level1Completed) {
+        return;
+    }
+
     if (game.level < 2) {
+
         game.level++;
+
         applyLevelSettings();
         restartGame();
-        setMissionOverlay("G1040 • HARBOR AUTHORITY", "SECTOR 02<br><em>HIGH TIDE.</em>", "The second harbor sector brings stronger currents and a tighter operating envelope. Manage power, tension and machine condition carefully.", "START LEVEL 02", "LEVEL 02 • ADVANCED OPERATIONS");
+
+        setMissionOverlay(
+            "G1040 • HARBOR AUTHORITY",
+            "SECTOR 0" + game.level + "<br><em>HIGH TIDE.</em>",
+            "The second harbor sector brings stronger currents and a tighter operating envelope. Manage power, tension and machine condition carefully.",
+            "START LEVEL 0" + game.level,
+            "LEVEL 0" + game.level + " • ADVANCED OPERATIONS"
+        );
+
     } else {
+
         game.level = 1;
+
         applyLevelSettings();
         restartGame();
     }
@@ -3774,10 +3858,10 @@ game.elapsedTime = 0; game.deltaTime = 0; game.lastFrame = 0; game.fps =
     pauseBtn.textContent = "⏸ PAUSE";
     setMissionOverlay(
         game.level === 1 ? "G1040 • HARBOR AUTHORITY" : "G1040 • ADVANCED HARBOR AUTHORITY",
-        game.level === 1 ? "THE MACHINERY<br><em>AWAITS.</em>" : "SECTOR 02<br><em>HIGH TIDE.</em>",
+        game.level === 1 ? "THE MACHINERY<br><em>AWAITS.</em>" : "SECTOR 0" + game.level + "<br><em>HIGH TIDE.</em>",
         game.level === 1 ? "Bring the clockwork harbor to life. Check your systems, manage the load and deliver every barge safely." : "Stronger currents and a tighter operating envelope await. Balance the machinery and deliver every barge safely.",
-        game.level === 1 ? "START MISSION" : "START LEVEL 02",
-        game.level === 1 ? "PRESS ENTER TO BEGIN" : "LEVEL 02 • ADVANCED OPERATIONS"
+        game.level === 1 ? "START MISSION" : "START LEVEL 0" + game.level,
+        game.level === 1 ? "PRESS ENTER TO BEGIN" : "LEVEL 0" + game.level + " • ADVANCED OPERATIONS"
     );
 
     updateHUD();
@@ -3934,7 +4018,7 @@ performance.now();
 ========================================= */
 
 startBtn.addEventListener("click", () => {
-    if (game.state === "complete" && game.level === 1) {
+    if (game.state === "complete" && game.level < 2) {
         advanceCampaign();
     } else if (game.state === "complete" && game.level === 2) {
         game.level = 1;
@@ -4167,8 +4251,9 @@ setInterval(() => {
     alarmClock += 0.08; if (running && game.safetyLock && alarmClock > 0.8) { alarmClock = 0; sfx.alarm(); }
     if (game.bargesDelivered > prevDelivered) sfx.chime();
     if (game.state !== prevState) {
-        if (game.state === "complete") { sfx.chime(); if (game.level >= settings.unlocked && game.level < 2) { settings.unlocked = game.level + 1; saveSettings(); } }
-        if (game.state === "failed") sfx.alarm();
+if (game.state === "complete") {
+    sfx.chime();
+}        if (game.state === "failed") sfx.alarm();
     }
     prevDelivered = game.bargesDelivered; prevState = game.state;
 }, 80);
@@ -4216,12 +4301,15 @@ document.querySelectorAll(".lvl").forEach((b) => b.onclick = () => {
 });
 $("menuBtn").onclick = openMenu;
 document.addEventListener("keydown", (e) => { if (e.code === "Escape" && !e.repeat) { document.body.classList.contains("menu-open") ? (game.state === "paused" ? ($("mContinue").click()) : showView("main")) : openMenu(); } });
-$("infoBtn").onclick = () => document.body.classList.add("info-open");
+const setDetails = (on) => { document.body.classList.toggle("details-on", on); settings.details = on; saveSettings(); };
+setDetails(settings.details);
+const mqSmall = matchMedia("(max-width:1100px)"), mqPhone = matchMedia("(max-width:700px) and (orientation:portrait)");
+$("infoBtn").onclick = () => (mqSmall.matches && !mqPhone.matches) ? document.body.classList.toggle("info-open") : setDetails(!document.body.classList.contains("details-on"));
 $("infoClose").onclick = () => document.body.classList.remove("info-open");
 
 function syncSettingsUI() {
     $("setVol").value = Math.round(settings.volume * 100);
-    [["setMusic", "music"], ["setSfx", "sfx"], ["setFx", "fx"], ["setCoach", "coach"]].forEach(([id, k]) => { const b = $(id); b.textContent = settings[k] ? "ON" : "OFF"; b.classList.toggle("on", settings[k]); });
+    [["setMusic", "music"], ["setSfx", "sfx"], ["setFx", "fx"], ["setCoach", "coach"], ["setAssist", "assist"], ["setDetails", "details"]].forEach(([id, k]) => { const b = $(id); b.textContent = settings[k] ? "ON" : "OFF"; b.classList.toggle("on", settings[k]); });
     document.querySelectorAll("#setDiff button").forEach((b) => b.classList.toggle("on", b.dataset.d === settings.difficulty));
 }
 $("setVol").oninput = (e) => { settings.volume = e.target.value / 100; saveSettings(); initAudio(); applyAudio(); };
@@ -4234,36 +4322,127 @@ showView("main");
 ========================================= */
 const coachEl = $("coach"), coachText = $("coachText"), coachTag = $("coachTag");
 function coachStep() {
-    const req = CONFIG.requiredPower, safe = game.powerLevel === 0 && game.brakeEngaged && !game.clutchEngaged;
-    const b = getActiveBarge(), n = game.selectedBargeIndex + 1;
-    if (game.safetyLock) return safe
-        ? ["warn", "LOCKED", "Safe now. Press RESET (R) to unlock the machine.", "reset"]
-        : ["warn", "SAFETY LOCK", "Machine stopped. Set POWER to STOP, BRAKE on, CLUTCH off, then press RESET.", game.powerLevel > 0 ? "power-down" : !game.brakeEngaged ? "brake" : "clutch"];
-    if (game.machineCondition < CONFIG.maintenanceMinimumCondition) return safe
-        ? ["warn", "WORN", "Press SERVICE (M) to repair the machine.", "service"]
-        : ["warn", "WORN", "Machine is worn. POWER to STOP, BRAKE on, CLUTCH off, then SERVICE.", game.powerLevel > 0 ? "power-down" : !game.brakeEngaged ? "brake" : "clutch"];
-    if (game.hauling && game.chainTension > 80) return ["warn", "TENSION HIGH", "Chain is too tight! Press POWER − to ease the load.", "power-down"];
-    if (game.hauling) return ["good", "HAULING", "Barge " + n + " is coming in. Keep tension low. Tap another barge only after it arrives.", null];
-    if (game.elapsedTime < 5) return ["", "GOAL", "Deliver " + CONFIG.targetBarges + " barges to the dock before time runs out.", null];
-    if (!b || b.delivered) return ["", "STEP 1", "Tap or click a barge that is not delivered yet to select it.", null];
-    if (game.brakeEngaged) return ["", "STEP 2", "The BRAKE is on, so nothing moves. Press BRAKE (B) to release it.", "brake"];
-    if (!game.clutchEngaged) return ["", "STEP 2", "The CLUTCH is off. Press CLUTCH (C) to connect the engine.", "clutch"];
-    if (game.powerLevel < req) return ["", "STEP 2", "Not enough power. Press POWER + (W).", "power-up"];
-    return ["", "STEP 3", "Barge " + n + " is selected. Press HAUL (E) to pull it to the dock.", "haul"];
-};
+    const req = CONFIG.requiredPower;
+    const safe = game.powerLevel === 0 &&
+        game.brakeEngaged &&
+        !game.clutchEngaged;
+
+    const b = getActiveBarge();
+    const n = game.selectedBargeIndex + 1;
+
+    if (settings.assist) {
+        if (game.safetyLock)
+            return ["warn", "LOCKED",
+                "Safety lock! Press RESET (R) to continue.", "reset"];
+
+        if (game.machineCondition < CONFIG.maintenanceMinimumCondition)
+            return ["warn", "WORN",
+                "Machine is worn. Press SERVICE (M) to fix it.", "service"];
+
+        if (game.hauling)
+            return ["good", "HAULING",
+                "Barge " + n + " is coming in. Just wait!", null];
+
+        if (game.elapsedTime < 4)
+            return ["", "GOAL",
+                "Bring " + CONFIG.targetBarges +
+                " boats to the dock. Tap a boat, then press HAUL (E).", "haul"];
+
+        if (!b || b.delivered)
+            return ["", "TAP A BOAT",
+                "Tap or click a boat that is not delivered yet.", null];
+
+        return ["", "PRESS HAUL",
+            "Boat " + n + " is selected. Press HAUL (E) to pull it in.", "haul"];
+    }
+
+    if (game.safetyLock) {
+        return safe
+            ? ["warn", "LOCKED",
+                "Safe now. Press RESET (R) to unlock the machine.", "reset"]
+            : ["warn", "SAFETY LOCK",
+                "Set POWER to STOP (S / ↓), BRAKE ON (B), CLUTCH OFF (C), then RESET (R).",
+                game.powerLevel > 0 ? "power-down" :
+                !game.brakeEngaged ? "brake" : "clutch"];
+    }
+
+    if (game.machineCondition < CONFIG.maintenanceMinimumCondition) {
+        return safe
+            ? ["warn", "WORN",
+                "Press SERVICE (M) to repair the machine.", "service"]
+            : ["warn", "WORN",
+                "Set POWER to STOP (S / ↓), BRAKE ON (B), CLUTCH OFF (C), then SERVICE (M).",
+                game.powerLevel > 0 ? "power-down" :
+                !game.brakeEngaged ? "brake" : "clutch"];
+    }
+
+    if (game.hauling && game.chainTension > 80)
+        return ["warn", "TENSION HIGH",
+            "Chain is too tight! Reduce POWER (S / ↓) to ease the load.",
+            "power-down"];
+
+    if (game.hauling)
+        return ["good", "HAULING",
+            "Barge " + n +
+            " is coming in. Keep tension low. Wait for delivery.", null];
+
+    if (game.elapsedTime < 5)
+        return ["", "GOAL",
+            "Deliver " + CONFIG.targetBarges +
+            " barges to the dock before time runs out.", null];
+
+    if (!b || b.delivered)
+        return ["", "STEP 1",
+            "Tap or click a barge that is not delivered yet to select it.", null];
+
+    if (game.brakeEngaged)
+        return ["", "STEP 2",
+            "BRAKE is ON. Press BRAKE (B) to release it.", "brake"];
+
+    if (!game.clutchEngaged)
+        return ["", "STEP 2",
+            "CLUTCH is OFF. Press CLUTCH (C) to connect the engine.", "clutch"];
+
+    if (game.powerLevel < req)
+        return ["", "STEP 2",
+            "Not enough power. Increase POWER (W / ↑).", "power-up"];
+
+    return ["", "STEP 3",
+        "Barge " + n + " is selected. Press HAUL (E) to pull it to the dock.",
+        "haul"];
+}
 let coachSig = "";
 function syncCoach() {
     const show = settings.coach && game.state === "running" && !document.body.classList.contains("menu-open");
     coachEl.classList.toggle("off", !show);
-    if (!show) { document.querySelectorAll(".pad-btn.hint").forEach((x) => x.classList.remove("hint")); return; }
+    if (!show) { document.querySelectorAll(".pad-btn.nudge").forEach((x) => x.classList.remove("nudge")); return; }
     const [type, tag, text, btn] = coachStep(), sig = type + tag + text + btn;
     if (sig === coachSig) return; coachSig = sig;
     coachEl.className = "coach " + type; coachTag.textContent = tag; coachText.textContent = text;
-    document.querySelectorAll(".pad-btn").forEach((x) => x.classList.toggle("hint", x.dataset.action === btn));
+    document.querySelectorAll(".pad-btn").forEach((x) => x.classList.toggle("nudge", x.dataset.action === btn));
 }
 setInterval(syncCoach, 200);
 $("setCoach").onclick = () => { settings.coach = !settings.coach; saveSettings(); syncSettingsUI(); };
 $("mHowPlay").onclick = () => showView("levels");
+
+
+/* ========================================= 39. EASY ASSIST (auto setup so anyone can play)
+========================================= */
+const baseHaul = startHauling, baseReset = resetSafetyInterlock, baseService = performMaintenance;
+function makeSafe() { while (game.powerLevel > 0) decreasePower(); if (!game.brakeEngaged) toggleMechanicalBrake(); if (game.clutchEngaged) toggleMechanicalClutch(); }
+startHauling = function () {
+    if (settings.assist && !game.hauling && !game.safetyLock && game.state === "running") {
+        const b = getActiveBarge();
+        if (!b || b.delivered) { const i = barges.findIndex((x) => !x.delivered); if (i >= 0) game.selectedBargeIndex = i; }
+        if (game.brakeEngaged) toggleMechanicalBrake();
+        if (!game.clutchEngaged) toggleMechanicalClutch();
+        let guard = 6; while (game.powerLevel < CONFIG.requiredPower && guard--) increasePower();
+    }
+    return baseHaul.apply(this, arguments);
+};
+resetSafetyInterlock = function () { if (settings.assist && game.safetyLock) makeSafe(); return baseReset.apply(this, arguments); };
+performMaintenance = function () { if (settings.assist) makeSafe(); return baseService.apply(this, arguments); };
+setInterval(() => { if (settings.assist && game.state === "running" && game.hauling && game.chainTension > 85 && game.powerLevel > CONFIG.requiredPower) decreasePower(); }, 700);
 
 /* ========================================= 34. TOUCH / ON-SCREEN CONTROLS
 ========================================= */

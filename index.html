@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <meta name="theme-color" content="#070d14">
 <title>G1040 — Horology Capstan</title>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -13,7 +13,7 @@
 <div class="ambient a1"></div><div class="ambient a2"></div>
 <div class="app">
   <header class="topbar">
-    <img class="logo-sm" src="logo-sm.png" alt="Horology Capstan">
+    <div class="brand"><img class="logo-sm" src="logo-sm.png" alt="" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='logo.png'}else{this.style.display='none'}"><div class="brand-name"><small>THE CLOCKWORK HARBOR</small><b>HOROLOGY CAPSTAN</b></div></div>
     <section class="stats" aria-label="Mission statistics">
       <div class="hud-card"><span class="hud-label">SCORE</span><strong id="score">0000</strong></div>
       <div class="hud-card"><span class="hud-label">TIME</span><strong id="timer">02:30</strong></div>
@@ -21,7 +21,7 @@
       <div class="hud-card"><span class="hud-label">BARGES</span><strong id="barges">00 / 03</strong></div>
     </section>
     <div class="tools">
-      <button id="infoBtn" class="tool info-only">ⓘ</button>
+      <button id="infoBtn" class="tool" title="Machine details">ⓘ</button>
       <button id="pauseBtn" class="tool">⏸ PAUSE</button>
       <button id="restartBtn" class="tool">↻ RESTART</button>
       <button id="menuBtn" class="tool">☰ MENU</button>
@@ -50,21 +50,21 @@
         </div></div>
       </div></div>
       </div>
-      <div class="pad" id="touchPad">
-        <button class="pad-btn" data-action="power-down">▼<small>POWER −</small></button>
-        <div class="pad-power"><small>POWER</small><strong id="padPower">MEDIUM</strong></div>
-        <button class="pad-btn" data-action="power-up">▲<small>POWER +</small></button>
-        <button class="pad-btn" data-action="brake" id="padBrake">⛔<small>BRAKE</small></button>
-        <button class="pad-btn" data-action="clutch" id="padClutch">⚙<small>CLUTCH</small></button>
-        <button class="pad-btn gold" data-action="haul" id="padHaul">⚓<small>HAUL</small></button>
-        <button class="pad-btn" data-action="service">🔧<small>SERVICE</small></button>
-        <button class="pad-btn danger" data-action="estop" id="padStop">■<small>E-STOP</small></button>
-        <button class="pad-btn" data-action="reset">⟲<small>RESET</small></button>
-      </div>
     </section>
 
+    <aside class="side">
+      <div class="pad" id="touchPad">
+        <button class="pad-btn" data-action="power-down">▼<small>POWER −</small></button>
+        <button class="pad-btn" data-action="haul" id="padHaul">⚓<small>HAUL BARGE</small></button>
+        <button class="pad-btn" data-action="power-up">▲<small>POWER +</small></button>
+        <button class="pad-btn sec" data-action="brake" id="padBrake">⛔<small>BRAKE</small></button>
+        <button class="pad-btn sec" data-action="clutch" id="padClutch">⚙<small>CLUTCH</small></button>
+        <button class="pad-btn sec" data-action="service">🔧<small>SERVICE</small></button>
+        <button class="pad-btn sec" data-action="reset">⟲<small>RESET</small></button>
+        <button class="pad-btn sec danger" data-action="estop" id="padStop">■<small>E-STOP</small></button>
+      </div>
     <div class="info" id="info">
-      <button class="info-close info-only" id="infoClose">✕ CLOSE</button>
+      <button class="info-close" id="infoClose">✕ CLOSE</button>
       <section class="card">
         <div class="card-head"><span class="idx">01</span><h3>MECHANICAL STATUS</h3></div>
         <div class="rows">
@@ -97,13 +97,14 @@
         </ul>
       </section>
     </div>
+    </aside>
   </main>
 </div>
 
 <!-- MAIN MENU -->
 <div id="menuOverlay">
   <div class="menu-box">
-    <img class="logo-lg" src="logo.png" alt="Horology Capstan">
+    <img class="logo-lg" src="logo.png" alt="Horology Capstan" onerror="this.outerHTML='<h1 class=&quot;menu-name&quot;>HOROLOGY<br>CAPSTAN</h1>'">
     <div class="view" id="view-main">
       <button class="menu-btn hidden" id="mContinue">▶ CONTINUE MISSION</button>
       <button class="menu-btn" id="mPlay">⚓ PLAY</button>
@@ -113,8 +114,8 @@
     <div class="view hidden" id="view-levels">
       <h3 class="vt">SELECT HARBOR SECTOR</h3>
       <div class="lvls">
-        <button class="lvl" data-lvl="1"><b>01</b><span>CALM WATERS</span><small>3 barges • 2:30 • light weather</small></button>
-        <button class="lvl" data-lvl="2"><b>02</b><span>HIGH TIDE</span><small>3 barges • 3:05 • storms &amp; heavy load</small><i class="lock">🔒 COMPLETE SECTOR 01</i></button>
+        <button class="lvl" data-lvl="1"><b>1</b><span>EASY</span><small>2 boats<br>calm sea</small></button>
+        <button class="lvl" data-lvl="2"><b>2</b><span>MEDIUM</span><small>3 boats<br>windy sea</small><i class="lock">🔒 FINISH LEVEL 1 TO UNLOCK</i></button>
       </div>
       <button class="menu-btn ghost" data-back>← BACK</button>
     </div>
@@ -123,6 +124,8 @@
       <div class="set-row"><span>Master volume</span><input type="range" id="setVol" min="0" max="100"></div>
       <div class="set-row"><span>Music</span><button class="seg" id="setMusic"></button></div>
       <div class="set-row"><span>Sound effects</span><button class="seg" id="setSfx"></button></div>
+      <div class="set-row"><span>Easy assist (auto setup)</span><button class="seg" id="setAssist"></button></div>
+      <div class="set-row"><span>Machine details panel</span><button class="seg" id="setDetails"></button></div>
       <div class="set-row"><span>Hint bar (guide)</span><button class="seg" id="setCoach"></button></div>
       <div class="set-row"><span>Visual effects</span><button class="seg" id="setFx"></button></div>
       <div class="set-row"><span>Difficulty</span><div class="segs" id="setDiff"><button data-d="easy">EASY</button><button data-d="normal">NORMAL</button><button data-d="hard">HARD</button></div></div>
@@ -131,10 +134,10 @@
     <div class="view hidden" id="view-how">
       <h3 class="vt">HOW TO PLAY</h3>
       <ol class="how">
-        <li><b>GOAL:</b> pull all <b>3 cargo barges</b> to the dock before the timer ends.</li>
+        <li><b>GOAL:</b> pull <b>every cargo boat</b> to the dock before the timer ends.</li>
         <li><b>Tap / click a barge</b> to select it (a gold box appears).</li>
         <li>Press <b>HAUL</b> (key E). The chain starts pulling the barge in.</li>
-        <li>Watch <b>Chain Tension</b>. If it gets too high, lower <b>POWER</b>.</li>
+        <li>That is all! <b>Easy assist</b> sets the brake, clutch and power for you.</li>
         <li>Safety lock or worn machine? <b>Power STOP → Brake ON → Clutch OFF</b>, then press <b>RESET</b> or <b>SERVICE</b>.</li>
         <li>A yellow <b>hint bar</b> above the game always tells you what to do next.</li>
       </ol>
