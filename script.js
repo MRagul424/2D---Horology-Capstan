@@ -23,7 +23,7 @@ try {
     );
 } catch (e) {}
 
-// Level 2 unlocks only after completing Level 1.
+// Level 2 unlocks only after Level 1 is completed.
 settings.level1Completed = settings.level1Completed === true;
 settings.unlocked = settings.level1Completed ? 2 : 1;
 
@@ -747,7 +747,6 @@ function updateSafetyInterlock(deltaTime) {
         triggerEmergencyStop("MECHANICAL CONDITION CRITICAL");
     }
 }
-
 function drawSafetyInterlockPanel() {
     const x = 390, y = 18, w = 220, h = 92;
     const locked = game.safetyLock;
@@ -1497,7 +1496,6 @@ const target = clamp(distance, 0, path.length);
 }
 
 function drawChainLink(x, y, angle, alternate = false) { ctx.save();
-
     ctx.translate(x, y);
     ctx.rotate(angle + (alternate ? Math.PI / 2 : 0));
 
@@ -2248,7 +2246,7 @@ function drawRatchetPawl(x, y) { ctx.save();
     ctx.fill();
 
     ctx.strokeStyle = "#e5c17b";
-    ctx.lineWidth = 2;
+        ctx.lineWidth = 2;
     ctx.stroke();
 
     ctx.fillStyle = "#d9b875";
@@ -2605,7 +2603,7 @@ function drawMechanicalControlPanel() { ctx.save();
     for (let i = 0; i < CONFIG.powerLevels.length; i++) {
         const barX = x + 12 + i * 28;
         const active = i <= game.powerLevel;
-                ctx.fillStyle = active ? "#d8ad5d" : "#34434a";
+        ctx.fillStyle = active ? "#d8ad5d" : "#34434a";
         ctx.fillRect(barX, y + 75, 21, 7);
 
         ctx.strokeStyle = "#9d8257";
@@ -2998,14 +2996,13 @@ getBargeMovement(barge);
         Math.PI * 2
     );
     ctx.fill();
-
-    drawBargeReflection(barge, x, y);
+        drawBargeReflection(barge, x, y);
 
     drawBargeWake(
         barge,
         x,
         y,
-                movement.movement
+        movement.movement
     );
 
     const hullGradient = ctx.createLinearGradient(
@@ -3148,14 +3145,15 @@ getBargeMovement(barge);
 
 }
 
-function drawCargoBarges() { [...barges] .sort((a, b) => a.baseY -
-b.baseY) .forEach(drawCargoBarge); }
+function drawCargoBarges() { [...barges]
+    .sort((a, b) => a.baseY - b.baseY)
+    .forEach(drawCargoBarge); }
 
 /* ========================================= 19. DECORATIVE GEAR
 ========================================= */
 
-function drawGear(x, y, radius, angle) { ctx.save(); ctx.translate(x,
-y); ctx.rotate(angle);
+function drawGear(x, y, radius, angle) { ctx.save();
+ctx.translate(x, y); ctx.rotate(angle);
 
     ctx.fillStyle = "#a77b3e";
 
@@ -3405,7 +3403,7 @@ function drawDecorations() { for (let i = 0; i < 3; i++) { const x =
         ctx.lineTo(x + 82, y + 19);
         ctx.lineTo(x + 18, y + 19);
         ctx.closePath();
-                ctx.fill();
+        ctx.fill();
 
         ctx.strokeStyle = "#d0b27c";
         ctx.lineWidth = 3;
@@ -3447,7 +3445,6 @@ function drawAtmosphere() {
     const t = game.elapsedTime;
     ctx.save();
 
-    // Soft moving sun rays over the distant harbor.
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     ctx.globalAlpha = 0.075;
@@ -3467,7 +3464,6 @@ function drawAtmosphere() {
     }
     ctx.restore();
 
-    // Subtle animated mist along the skyline and waterline.
     const mist = ctx.createLinearGradient(0, 240, 0, 355);
     mist.addColorStop(0, "rgba(213, 205, 180, 0)");
     mist.addColorStop(0.55, "rgba(213, 205, 180, 0.055)");
@@ -3475,7 +3471,6 @@ function drawAtmosphere() {
     ctx.fillStyle = mist;
     ctx.fillRect(0, 235, GAME_WIDTH, 125);
 
-    // Floating harbor motes, anchored to time for smooth frame-to-frame motion.
     for (let i = 0; i < 22; i++) {
         const x = (i * 173 + Math.sin(t * 0.18 + i) * 18 + t * (3 + i % 3)) % GAME_WIDTH;
         const y = 120 + ((i * 47 + Math.sin(t * 0.32 + i * 2) * 13) % 270);
@@ -3488,7 +3483,6 @@ function drawAtmosphere() {
     }
     ctx.globalAlpha = 1;
 
-    // Warm edge lighting and a restrained cinematic vignette.
     const vignette = ctx.createRadialGradient(500, 270, 170, 500, 280, 650);
     vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
     vignette.addColorStop(0.72, "rgba(4, 10, 15, 0.07)");
@@ -3496,7 +3490,6 @@ function drawAtmosphere() {
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-    // Fine inset brass frame.
     ctx.strokeStyle = "rgba(224, 190, 125, 0.24)";
     ctx.lineWidth = 1;
     ctx.strokeRect(5.5, 5.5, GAME_WIDTH - 11, GAME_HEIGHT - 11);
@@ -3514,31 +3507,15 @@ function render() { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, 
     drawWater();
     drawDock();
 
-    // Commit 13: Mechanical control panel.
     if (!isCompact()) drawMechanicalControlPanel();
 
-    // Commit 09: Anchor chains.
     drawAnchorChains();
-
-    // Mechanical capstan.
     drawMechanicalCapstan();
-
-    // Commit 12: Mechanical brake.
     drawMechanicalBrake();
-
-    // Commit 14: Mechanical clutch and torque transmission.
     drawMechanicalClutch();
-
-    // Commit 15: Flywheel energy storage and momentum system.
     drawFlywheel();
-
-    // Commit 11: Mechanical ratchet.
     drawMechanicalRatchet();
-
-    // Advanced gear system.
     drawGearTrain();
-
-    // Commit 10: Cargo barges.
     drawCargoBarges();
 
     drawDecorations();
@@ -3596,7 +3573,6 @@ String(game.score).padStart(4, "0");
 
     $("chainStatus").textContent = chainStatus;
 
-    // Commit 11: Ratchet status.
     const ratchetStatus = $("ratchetStatus");
 
     if (ratchetStatus) {
@@ -3608,7 +3584,6 @@ String(game.score).padStart(4, "0");
                     : "IDLE";
     }
 
-    // Commit 12: Brake status.
     const brakeStatus = $("brakeStatus");
 
     if (brakeStatus) {
@@ -3616,14 +3591,12 @@ String(game.score).padStart(4, "0");
             game.brakeEngaged ? "ENGAGED" : "RELEASED";
     }
 
-    // Commit 13: Power status.
     const powerStatus = $("powerStatus");
 
     if (powerStatus) {
         powerStatus.textContent = getPowerSettings().name;
     }
 
-    // Commit 14: Clutch status (optional HUD element).
     const clutchStatus = $("clutchStatus");
 
     if (clutchStatus) {
@@ -3632,7 +3605,6 @@ String(game.score).padStart(4, "0");
             : `RELEASED ${Math.round(game.clutchEngagement * 100)}%`;
     }
 
-    // Commit 15: Optional flywheel status element.
     const flywheelStatus = $("flywheelStatus");
 
     if (flywheelStatus) {
@@ -3748,8 +3720,7 @@ function pauseGame() { if (game.state !== "running") return;
     if (pauseOverlay) {
         pauseOverlay.classList.remove("hidden");
     }
-
-    pauseBtn.textContent = "▶ RESUME";
+        pauseBtn.textContent = "▶ RESUME";
 
     updateHUD();
 
@@ -4286,7 +4257,13 @@ const menuEl = $("menuOverlay");
 function showView(v) {
     document.querySelectorAll(".view").forEach((e) => e.classList.toggle("hidden", e.id !== "view-" + v));
     $("mContinue").classList.toggle("hidden", game.state !== "paused");
-    document.querySelectorAll(".lvl").forEach((b) => b.classList.toggle("locked", Number(b.dataset.lvl) > settings.unlocked));
+    document.querySelectorAll(".lvl").forEach((b) => {
+    const locked = Number(b.dataset.lvl) > settings.unlocked;
+
+    b.classList.toggle("locked", locked);
+    b.disabled = locked;
+    b.setAttribute("aria-disabled", String(locked));
+});
     document.body.classList.add("menu-open");
 }
 function closeMenu() { document.body.classList.remove("menu-open"); }
@@ -4296,9 +4273,21 @@ $("mSettings").onclick = () => { syncSettingsUI(); showView("settings"); };
 $("mHow").onclick = () => showView("how");
 $("mContinue").onclick = () => { closeMenu(); resumeGame(); };
 document.querySelectorAll("[data-back]").forEach((b) => b.onclick = () => showView("main"));
+
+/* Level selection: reject locked levels even if clicked programmatically. */
 document.querySelectorAll(".lvl").forEach((b) => b.onclick = () => {
-    game.level = Number(b.dataset.lvl); applyLevelSettings(); restartGame(); closeMenu();
+    const requestedLevel = Number(b.dataset.lvl);
+
+    if (requestedLevel > settings.unlocked) {
+        return;
+    }
+
+    game.level = requestedLevel;
+    applyLevelSettings();
+    restartGame();
+    closeMenu();
 });
+
 $("menuBtn").onclick = openMenu;
 document.addEventListener("keydown", (e) => { if (e.code === "Escape" && !e.repeat) { document.body.classList.contains("menu-open") ? (game.state === "paused" ? ($("mContinue").click()) : showView("main")) : openMenu(); } });
 const setDetails = (on) => { document.body.classList.toggle("details-on", on); settings.details = on; saveSettings(); };
