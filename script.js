@@ -1,5 +1,5 @@
 /* ===== SETTINGS (saved in the browser) ===== */
-const settings = { volume: 0.7, music: true, sfx: true, fx: true, difficulty: "normal", unlocked: 1 };
+const settings = { volume: 0.7, music: true, sfx: true, fx: true, difficulty: "normal", unlocked: 1, coach: true, seenHow: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem("g1040") || "{}")); } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem("g1040", JSON.stringify(settings)); } catch (e) {} };
 
@@ -4206,7 +4206,7 @@ function showView(v) {
 }
 function closeMenu() { document.body.classList.remove("menu-open"); }
 function openMenu() { if (game.state === "running") pauseGame(); pauseOverlay.classList.add("hidden"); showView("main"); }
-$("mPlay").onclick = () => showView("levels");
+$("mPlay").onclick = () => { if (!settings.seenHow) { settings.seenHow = true; saveSettings(); showView("how"); } else showView("levels"); };
 $("mSettings").onclick = () => { syncSettingsUI(); showView("settings"); };
 $("mHow").onclick = () => showView("how");
 $("mContinue").onclick = () => { closeMenu(); resumeGame(); };
@@ -4221,13 +4221,49 @@ $("infoClose").onclick = () => document.body.classList.remove("info-open");
 
 function syncSettingsUI() {
     $("setVol").value = Math.round(settings.volume * 100);
-    [["setMusic", "music"], ["setSfx", "sfx"], ["setFx", "fx"]].forEach(([id, k]) => { const b = $(id); b.textContent = settings[k] ? "ON" : "OFF"; b.classList.toggle("on", settings[k]); });
+    [["setMusic", "music"], ["setSfx", "sfx"], ["setFx", "fx"], ["setCoach", "coach"]].forEach(([id, k]) => { const b = $(id); b.textContent = settings[k] ? "ON" : "OFF"; b.classList.toggle("on", settings[k]); });
     document.querySelectorAll("#setDiff button").forEach((b) => b.classList.toggle("on", b.dataset.d === settings.difficulty));
 }
 $("setVol").oninput = (e) => { settings.volume = e.target.value / 100; saveSettings(); initAudio(); applyAudio(); };
 [["setMusic", "music"], ["setSfx", "sfx"], ["setFx", "fx"]].forEach(([id, k]) => $(id).onclick = () => { settings[k] = !settings[k]; saveSettings(); syncSettingsUI(); applyAudio(); });
 document.querySelectorAll("#setDiff button").forEach((b) => b.onclick = () => { settings.difficulty = b.dataset.d; saveSettings(); syncSettingsUI(); applyLevelSettings(); updateHUD(); });
 showView("main");
+
+
+/* ========================================= 38. HINT BAR (tells the player what to do next)
+========================================= */
+const coachEl = $("coach"), coachText = $("coachText"), coachTag = $("coachTag");
+function coachStep() {
+    const req = CONFIG.requiredPower, safe = game.powerLevel === 0 && game.brakeEngaged && !game.clutchEngaged;
+    const b = getActiveBarge(), n = game.selectedBargeIndex + 1;
+    if (game.safetyLock) return safe
+        ? ["warn", "LOCKED", "Safe now. Press RESET (R) to unlock the machine.", "reset"]
+        : ["warn", "SAFETY LOCK", "Machine stopped. Set POWER to STOP, BRAKE on, CLUTCH off, then press RESET.", game.powerLevel > 0 ? "power-down" : !game.brakeEngaged ? "brake" : "clutch"];
+    if (game.machineCondition < CONFIG.maintenanceMinimumCondition) return safe
+        ? ["warn", "WORN", "Press SERVICE (M) to repair the machine.", "service"]
+        : ["warn", "WORN", "Machine is worn. POWER to STOP, BRAKE on, CLUTCH off, then SERVICE.", game.powerLevel > 0 ? "power-down" : !game.brakeEngaged ? "brake" : "clutch"];
+    if (game.hauling && game.chainTension > 80) return ["warn", "TENSION HIGH", "Chain is too tight! Press POWER − to ease the load.", "power-down"];
+    if (game.hauling) return ["good", "HAULING", "Barge " + n + " is coming in. Keep tension low. Tap another barge only after it arrives.", null];
+    if (game.elapsedTime < 5) return ["", "GOAL", "Deliver " + CONFIG.targetBarges + " barges to the dock before time runs out.", null];
+    if (!b || b.delivered) return ["", "STEP 1", "Tap or click a barge that is not delivered yet to select it.", null];
+    if (game.brakeEngaged) return ["", "STEP 2", "The BRAKE is on, so nothing moves. Press BRAKE (B) to release it.", "brake"];
+    if (!game.clutchEngaged) return ["", "STEP 2", "The CLUTCH is off. Press CLUTCH (C) to connect the engine.", "clutch"];
+    if (game.powerLevel < req) return ["", "STEP 2", "Not enough power. Press POWER + (W).", "power-up"];
+    return ["", "STEP 3", "Barge " + n + " is selected. Press HAUL (E) to pull it to the dock.", "haul"];
+};
+let coachSig = "";
+function syncCoach() {
+    const show = settings.coach && game.state === "running" && !document.body.classList.contains("menu-open");
+    coachEl.classList.toggle("off", !show);
+    if (!show) { document.querySelectorAll(".pad-btn.hint").forEach((x) => x.classList.remove("hint")); return; }
+    const [type, tag, text, btn] = coachStep(), sig = type + tag + text + btn;
+    if (sig === coachSig) return; coachSig = sig;
+    coachEl.className = "coach " + type; coachTag.textContent = tag; coachText.textContent = text;
+    document.querySelectorAll(".pad-btn").forEach((x) => x.classList.toggle("hint", x.dataset.action === btn));
+}
+setInterval(syncCoach, 200);
+$("setCoach").onclick = () => { settings.coach = !settings.coach; saveSettings(); syncSettingsUI(); };
+$("mHowPlay").onclick = () => showView("levels");
 
 /* ========================================= 34. TOUCH / ON-SCREEN CONTROLS
 ========================================= */
